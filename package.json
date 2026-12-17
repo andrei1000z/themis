@@ -1,0 +1,81 @@
+{
+  "name": "themis",
+  "productName": "Themis",
+  "version": "1.0.0",
+  "description": "Local AI models on your own computer: chat, voice, web search, and our own Atlas 1.",
+  "author": "andrei1000z",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "lint": "eslint .",
+    "typecheck": "tsc -p .",
+    "test": "node --test test/",
+    "icon": "electron scripts/make-icon.js",
+    "build": "electron-builder --win nsis --x64",
+    "vendor": "node scripts/fetch-vendor.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/google-sans-flex": "^5.3.5",
+    "material-symbols": "^0.51.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^24.0.0",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "globals": "^16.0.0",
+    "typescript": "^6.0.0"
+  },
+  "build": {
+    "appId": "ro.themis.app",
+    "productName": "Themis",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "tools.js",
+      "hardware.js",
+      "atlas.js",
+      "renderer/**",
+      "!node_modules/pdfjs-dist/{legacy,web,types,image_decoders,cmaps,standard_fonts,wasm,iccs}/**",
+      "!node_modules/pdfjs-dist/build/{pdf.mjs,pdf.worker.mjs,pdf.sandbox*,pdf.renderer*}",
+      "!node_modules/material-symbols/{material-symbols-outlined.woff2,material-symbols-sharp.woff2,*.scss,outlined.css,sharp.css,index.css}",
+      "!node_modules/@fontsource-variable/google-sans-flex/files/*-{full,opsz,rond,slnt,wdth,standard}-*",
+      "!node_modules/@fontsource-variable/google-sans-flex/scss/**",
+      "!**/*.map",
+      "!**/*.md"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/atlas",
+        "to": "atlas"
+      },
+      {
+        "from": "vendor/whisper/bin",
+        "to": "whisper"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "artifactName": "Themis-Setup-${version}.exe"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andrei1000z/themis.git"
+  }
+}

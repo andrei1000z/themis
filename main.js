@@ -1,0 +1,213 @@
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { getHardware } from './hardware.js';
+import { runTool, toolDefs } from './tools.js';
+
+const here = import.meta.dirname;
+const chatsDir = () => path.join(app.getPath('userData'), 'chats');
+const atlasDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'atlas') : path.join(here, 'vendor', 'atlas'));
+const whisperDir = () => (app.isPackaged ? path.join(process.resourcesPath, 'whisper') : path.join(here, 'vendor', 'whisper', 'bin'));
+
+// ---------- Ollama ----------
+// Themis runs its own Ollama server on a separate port, so it can switch on the integrated GPU
+// (Vulkan) without touching the user's Ollama settings. Models are shared with the normal install.
+
+const SHARED = 'http://127.0.0.1:11434';
+const OWN_PORT = 11435;
+const OWN = `http://127.0.0.1:${OWN_PORT}`;
+/** @type {{ pid: number, accelerate: boolean } | null} */
+let ownServer = null;
+
+const isUp = async (url) => {
+  try {
+    return (await fetch(`${url}/api/version`, { signal: AbortSignal.timeout(2000) })).ok;
+  } catch {
+    return false;
+  }
+};
+
+/** Stops our server and the model runner it spawned (a plain kill would orphan the runner and its RAM). */
+function stopOwnServer() {
+  if (ownServer) spawnSync('taskkill', ['/PID', String(ownServer.pid), '/T', '/F'], { windowsHide: true });
+  else spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Get-NetTCPConnection -LocalPort ${OWN_PORT} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { taskkill /PID $_.OwningProcess /T /F }`], { windowsHide: true, timeout: 15000 });
+  ownServer = null;
+}
+
+/** @param {{ accelerate?: boolean, restart?: boolean }} [opts] */
+async function ensureOllama(opts = {}) {
+  const accelerate = opts.accelerate !== false;
+  const exe = [path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Ollama', 'ollama.exe'), 'C:\\Program Files\\Ollama\\ollama.exe'].find(existsSync);
+  if (exe) {
+    if (opts.restart || (ownServer && ownServer.accelerate !== accelerate)) stopOwnServer();
+    if (!(await isUp(OWN))) {
+      const { vramGB } = await getHardware();
+      const env = { ...process.env, OLLAMA_HOST: `127.0.0.1:${OWN_PORT}`, OLLAMA_ORIGINS: 'file://*', OLLAMA_KEEP_ALIVE: '30m', OLLAMA_NUM_PARALLEL: '1', OLLAMA_MAX_LOADED_MODELS: '1' };
+      // Without a dedicated GPU, the integrated one reads prompts ~4x faster than the CPU (measured on Iris Xe).
+      if (accelerate && !vramGB) Object.assign(env, { OLLAMA_VULKAN: '1', OLLAMA_IGPU_ENABLE: '1' });
+      const child = spawn(exe, ['serve'], { env, stdio: 'ignore', windowsHide: true });
+      child.on('error', () => {});
+      if (child.pid) ownServer = { pid: child.pid, accelerate };
+      for (let k = 0; k < 40 && !(await isUp(OWN)); k++) await new Promise((r) => setTimeout(r, 500));
+    }
+    if (await isUp(OWN)) return { ok: true, installed: true, url: OWN, accelerate: ownServer ? ownServer.accelerate : accelerate };
+  }
+  // Fallback: whatever Ollama is already running on the standard port.
+  if (await isUp(SHARED)) return { ok: true, installed: true, url: SHARED, accelerate: false };
+  return { ok: false, installed: Boolean(exe), url: SHARED, accelerate: false };
+}
+
+// ---------- chat history: one JSON file per conversation ----------
+
+const chatFile = (id) => {
+  if (typeof id !== 'string' || !/^[a-z0-9-]{1,64}$/.test(id)) throw new Error('bad chat id');
+  return path.join(chatsDir(), `${id}.json`);
+};
+
+/** All conversations, newest first; with a query, only those whose title or messages contain it. */
+async function listChats(query = '') {
+  await fs.mkdir(chatsDir(), { recursive: true });
+  const q = String(query).trim().toLowerCase();
+  const out = [];
+  for (const f of await fs.readdir(chatsDir())) {
+    if (!f.endsWith('.json')) continue;
+    try {
+      const c = JSON.parse(await fs.readFile(path.join(chatsDir(), f), 'utf8'));
+      // shortcut: reads every file on each search, add an index once someone has thousands of chats
+      if (q && ![c.title, ...c.messages.map((m) => (m.role === 'tool' ? '' : m.content))].some((t) => String(t).toLowerCase().includes(q))) continue;
+      out.push({ id: c.id, title: c.title, updated: c.updated });
+    } catch {
+      // skip a corrupt file instead of losing the whole list
+    }
+  }
+  return out.sort((a, b) => b.updated - a.updated);
+}
+
+async function saveChat(chat) {
+  await fs.mkdir(chatsDir(), { recursive: true });
+  const file = chatFile(chat?.id);
+  await fs.writeFile(`${file}.tmp`, JSON.stringify(chat));
+  await fs.rename(`${file}.tmp`, file); // atomic: a crash mid-write keeps the old copy
+}
+
+/** Saves a conversation as a Markdown file the user picks. */
+async function exportChat(id) {
+  const c = JSON.parse(await fs.readFile(chatFile(id), 'utf8'));
+  const name = String(c.title || 'conversatie').replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').trim().slice(0, 60) || 'conversatie';
+  const { filePath } = await dialog.showSaveDialog({ defaultPath: `${name}.md`, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+  if (!filePath) return false;
+  const parts = c.messages.filter((m) => m.role !== 'tool' && m.content).map((m) => `## ${m.role === 'user' ? 'Tu' : (m.model ?? 'Themis')}\n\n${m.content}`);
+  await fs.writeFile(filePath, `# ${c.title}\n\n${parts.join('\n\n')}\n`);
+  return true;
+}
+
+// ---------- updates ----------
+
+const REPO = 'andrei1000z/themis';
+/** Asks GitHub for the latest release; sends nothing about the user. Null when up to date or offline. */
+async function checkUpdate() {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Themis' }, signal: AbortSignal.timeout(8000) });
+    const { tag_name: tag, html_url: url } = await res.json();
+    const num = (v) => String(v).replace(/^v/, '').split('.').map(Number);
+    const [a, b] = [num(tag), num(app.getVersion())];
+    const newer = a.length === 3 && a.every(Number.isInteger) && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0;
+    return newer && String(url).startsWith(`https://github.com/${REPO}/`) ? { version: a.join('.'), url } : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- speech to text (whisper.cpp) ----------
+
+async function transcribe(wav) {
+  const buf = Buffer.from(wav);
+  if (buf.length < 44 || buf.length > 60 * 2 ** 20) throw new Error('bad audio');
+  const file = path.join(os.tmpdir(), `themis-${process.pid}-${Date.now()}.wav`);
+  await fs.writeFile(file, buf);
+  try {
+    const seconds = (buf.length - 44) / 32000; // 16 kHz mono 16-bit
+    // Whisper always encodes 30 s; a smaller audio context makes short clips several times faster.
+    const audioCtx = Math.min(1500, Math.max(384, Math.ceil(seconds * 50) + 64));
+    const dir = whisperDir();
+    const threads = String(Math.max(2, Math.min(8, os.cpus().length - 2)));
+    const args = ['-m', path.join(dir, 'ggml-small-q5_1.bin'), '-f', file, '-l', 'auto', '-nt', '-np', '-t', threads, '-ac', String(audioCtx)];
+    const out = await new Promise((resolve, reject) =>
+      execFile(path.join(dir, 'whisper-cli.exe'), args, { timeout: 180000, windowsHide: true, cwd: dir }, (err, stdout) => (err ? reject(err) : resolve(stdout))),
+    );
+    return String(out)
+      .replace(/\[[A-Z_ ]+\]|\([a-z ]+\)/g, '') // [BLANK_AUDIO], (music) and similar non-speech tags
+      .replace(/\s+/g, ' ')
+      .trim();
+  } finally {
+    fs.rm(file, { force: true }).catch(() => {});
+  }
+}
+
+// ---------- window ----------
+
+const overlay = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#e4e1ec' : '#1b1b23', height: 44 });
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1180,
+    height: 780,
+    minWidth: 560,
+    minHeight: 520,
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#121218' : '#fbf8ff',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: overlay(),
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+  });
+  win.removeMenu();
+  win.once('ready-to-show', () => win.show());
+  nativeTheme.on('updated', () => !win.isDestroyed() && win.setTitleBarOverlay(overlay()));
+  // The app never navigates; links from model answers open in the real browser.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.loadFile(path.join(here, 'renderer', 'index.html'));
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const [win] = BrowserWindow.getAllWindows();
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+  app.whenReady().then(() => {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
+    ipcMain.handle('hw:get', () => getHardware());
+    ipcMain.handle('ollama:ensure', (_e, opts) => ensureOllama({ accelerate: opts?.accelerate, restart: opts?.restart === true }));
+    ipcMain.handle('tools:defs', (_e, groups) => toolDefs(Array.isArray(groups) ? groups : []));
+    ipcMain.handle('tools:run', (_e, name, args, opts) => runTool(String(name), args, { effort: opts?.effort }));
+    ipcMain.handle('chats:list', (_e, query) => listChats(query));
+    ipcMain.handle('chats:export', (_e, id) => exportChat(id));
+    ipcMain.handle('chats:folder', () => shell.openPath(chatsDir()));
+    ipcMain.handle('app:info', async () => ({ version: app.getVersion(), update: await checkUpdate() }));
+    ipcMain.handle('theme:set', (_e, theme) => void (nativeTheme.themeSource = ['light', 'dark'].includes(theme) ? theme : 'system'));
+    ipcMain.handle('chats:get', async (_e, id) => JSON.parse(await fs.readFile(chatFile(id), 'utf8')));
+    ipcMain.handle('chats:save', (_e, chat) => saveChat(chat));
+    ipcMain.handle('chats:delete', (_e, id) => fs.rm(chatFile(id), { force: true }));
+    ipcMain.handle('stt:transcribe', (_e, wav) => transcribe(wav));
+    // Atlas 1, our own model, runs in its own process (see atlas.js): this same binary in plain Node mode,
+    // an ordinary child process outside Chromium's sandbox and scheduling. It exits by itself when its stdin (this app) goes away.
+    if (existsSync(path.join(atlasDir(), 'atlas1.bin'))) {
+      spawn(process.execPath, [path.join(here, 'atlas.js'), '--serve', atlasDir()], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+    }
+    createWindow();
+  });
+  app.on('window-all-closed', () => app.quit());
+  // Always: after a crash or forced update the server may be one we no longer hold a handle to.
+  app.on('will-quit', () => stopOwnServer());
+}

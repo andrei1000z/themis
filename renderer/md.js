@@ -1,0 +1,82 @@
+// Minimal Markdown to HTML. Everything is HTML-escaped first, so model output can never inject markup.
+
+const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  s = s
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\w*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+  // eslint-disable-next-line no-control-regex
+  return s.replace(/\u0000(\d+)\u0000/g, (_, k) => `<code>${codes[k]}</code>`).replace(/\n/g, '<br>');
+}
+
+const LIST = /^\s*([-*+]|\d+[.)])\s+(.*)/;
+const FENCE = /^\s*```/;
+const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()));
+const isTableAt = (lines, i) => /^\s*\|.*\|\s*$/.test(lines[i]) && /^\s*\|?\s*:?-{2,}[\s:|-]*$/.test(lines[i + 1] ?? '');
+const startsBlock = (lines, i) => FENCE.test(lines[i]) || /^#{1,6}\s/.test(lines[i]) || LIST.test(lines[i]) || /^\s*&gt;/.test(lines[i]) || isTableAt(lines, i);
+
+/** @param {string} src */
+export function renderMarkdown(src) {
+  const lines = escapeHtml(src).split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    let m;
+    if (FENCE.test(l)) {
+      const buf = [];
+      for (i++; i < lines.length && !FENCE.test(lines[i]); i++) buf.push(lines[i]);
+      i++;
+      out.push(`<pre><button class="copy ms" type="button" title="Copiază codul">content_copy</button><code>${buf.join('\n')}</code></pre>`);
+    } else if ((m = /^(#{1,6})\s+(.*)/.exec(l))) {
+      out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
+      i++;
+    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) {
+      out.push('<hr>');
+      i++;
+    } else if (/^\s*&gt;/.test(l)) {
+      const buf = [];
+      for (; i < lines.length && /^\s*&gt;/.test(lines[i]); i++) buf.push(lines[i].replace(/^\s*&gt;\s?/, ''));
+      out.push(`<blockquote>${inline(buf.join('\n'))}</blockquote>`);
+    } else if (isTableAt(lines, i)) {
+      const head = cells(l);
+      const rows = [];
+      for (i += 2; i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i]); i++) rows.push(cells(lines[i]));
+      out.push(`<div class="table"><table><thead><tr>${head.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+    } else if ((m = LIST.exec(l))) {
+      const tag = /\d/.test(m[1]) ? 'ol' : 'ul';
+      const items = [];
+      for (; i < lines.length; i++) {
+        const item = LIST.exec(lines[i]);
+        if (item && /\d/.test(item[1]) !== (tag === 'ol')) break; // a different kind of list starts
+        if (item) items.push(item[2]);
+        else if (/^\s+\S/.test(lines[i]) && items.length) items[items.length - 1] += `\n${lines[i].trim()}`; // continuation line
+        else if (!lines[i].trim() && /\d/.test(LIST.exec(lines[i + 1] ?? '')?.[1] ?? '?') === (tag === 'ol') && LIST.test(lines[i + 1] ?? '')) continue; // blank line between items
+        else break;
+      }
+      out.push(`<${tag}>${items.map((it) => `<li>${inline(it)}</li>`).join('')}</${tag}>`);
+    } else if (!l.trim()) {
+      i++;
+    } else {
+      const buf = [l];
+      for (i++; i < lines.length && lines[i].trim() && !startsBlock(lines, i); i++) buf.push(lines[i]);
+      out.push(`<p>${inline(buf.join('\n'))}</p>`);
+    }
+  }
+  return out.join('');
+}
+
+/** Plain text for speech: no code blocks, markup or links. */
+export const toSpeech = (md) =>
+  md
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*_#`>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
