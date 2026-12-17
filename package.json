@@ -12,7 +12,7 @@
     "start": "electron .",
     "lint": "eslint .",
     "typecheck": "tsc -p .",
-    "test": "node --test test/",
+    "test": "node --test",
     "icon": "electron scripts/make-icon.js",
     "build": "electron-builder --win nsis --x64",
     "vendor": "node scripts/fetch-vendor.js"
