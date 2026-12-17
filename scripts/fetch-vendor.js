@@ -5,15 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.join(import.meta.dirname, '..', 'vendor');
-for (const [name, dir] of [['atlas-1.zip', 'atlas'], ['whisper-win-x64.zip', path.join('whisper', 'bin')]]) {
+for (const [name, dir] of [['atlas-1.tar', 'atlas'], ['whisper-win-x64.tar', path.join('whisper', 'bin')]]) {
   const out = path.join(root, dir);
   if (fs.existsSync(out)) continue;
   console.log('downloading', name);
   const res = await fetch(`https://github.com/andrei1000z/themis/releases/download/vendor-1/${name}`);
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
   fs.mkdirSync(out, { recursive: true });
-  const zip = path.join(root, name);
-  fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
-  execFileSync('tar', ['-xf', zip, '-C', out]); // Windows 10+ ships a tar that reads zip files
-  fs.rmSync(zip);
+  fs.writeFileSync(path.join(out, name), Buffer.from(await res.arrayBuffer()));
+  // tar ships with Windows 10+; a relative name, because GNU tar (Git Bash) reads "C:" as a remote host
+  execFileSync('tar', ['-xf', name], { cwd: out });
+  fs.rmSync(path.join(out, name));
 }
