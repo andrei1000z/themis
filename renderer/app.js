@@ -3,7 +3,7 @@ import { fitContext } from './context.js';
 import { lang, num, t, translatePage } from './i18n.js';
 import { liveBlocks, renderMarkdown, toSpeech } from './md.js';
 import { dueSlot } from './tasks.js';
-import { contextText, route, withContext } from './route.js';
+import { contextText, route, wantsPage, withContext } from './route.js';
 
 let OLLAMA = 'http://127.0.0.1:11434'; // replaced at startup by the server Themis runs itself
 const ATLAS = 'http://127.0.0.1:11436'; // our own models, served by atlas.js with the same chat API
@@ -362,7 +362,7 @@ function messageView(m) {
             h('button', { class: 'icon-btn', title: t('Copy'), onclick: () => navigator.clipboard.writeText(m.content).then(() => toast(t('Copied.'))) }, icon('content_copy')),
             h('button', { class: 'icon-btn', title: t('Read aloud'), onclick: () => (speechSynthesis.speaking ? speechSynthesis.cancel() : speak(m.content)) }, icon('volume_up')),
             h('button', { class: 'icon-btn regen', title: t('Answer again'), onclick: regenerate }, icon('refresh')),
-            m.stats ? h('span', { class: 'stat' }, t('{0} tokens/s · {1} s', num(m.stats.tps), Math.round(m.stats.secs))) : null,
+            m.stats ? h('span', { class: 'stat' }, `${m.model ? `${label(m.model)} · ` : ''}${t('{0} tokens/s · {1} s', num(m.stats.tps), Math.round(m.stats.secs))}`) : null,
           )
         : null,
     );
@@ -506,11 +506,24 @@ function editMessage(m) {
   input.focus();
 }
 
+/** The installed model that can write a page best: the recommended one for this computer, else the smallest that uses tools. */
+function pageModel() {
+  const able = [...installed].filter(([, m]) => m.caps.includes('tools')).sort((a, b) => a[1].size - b[1].size);
+  return recommend(hw).find((p) => installed.has(p.id))?.id ?? able[0]?.[0] ?? null;
+}
+
 async function respond() {
-  const model = settings.model ?? '';
+  let model = settings.model ?? '';
+  const page = wantsPage(chat.messages.findLast((m) => m.role === 'user')?.content ?? '');
+  if (isOurs(model) && page) {
+    const stand = pageModel(); // Atlas 1 (47M) cannot write HTML: hand this one answer to a model that can
+    if (stand) model = stand;
+    toast(stand ? t('Atlas 1 cannot make pages or slides, so {0} is making this one.', label(stand)) : t('Atlas 1 cannot make pages or slides. Download a model such as Qwen 3.5 4B.'));
+  }
   const effort = settings.effort ?? 'low';
   const caps = installed.get(model)?.caps ?? [];
-  const tools = await activeTools(caps);
+  // a page needs one long answer: small models that search first often forget to write it
+  const tools = page ? [] : await activeTools(caps);
   const started = performance.now();
   let speed = 0;
   const steps = EFFORTS[effort].steps;
@@ -544,6 +557,10 @@ async function respond() {
     for (let step = 0; step < steps && !answered; step++) {
       // Atlas reads about 720 tokens of history, Ollama models 8192 minus the system prompt, tools and the answer
       const history = fitContext(chat.messages.filter((m) => m.role !== 'assistant' || m.content || m.tool_calls).map((m, k) => wire(m, caps, k < turnStart)), isOurs(model) ? 2400 : 16000);
+      if (page) {
+        const asked = history.findLast((m) => m.role === 'user');
+        asked.content += '\n\n(Answer with the complete HTML document in one ```html code block.)';
+      }
       if (context) {
         const asked = history.findLast((m) => m.role === 'user');
         asked.content = withContext(context, asked.content);

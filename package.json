@@ -1,7 +1,7 @@
 {
   "name": "themis",
   "productName": "Themis",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Local AI models on your own computer: chat, voice, web search, and our own Atlas 1.",
   "author": "andrei1000z",
   "license": "MIT",

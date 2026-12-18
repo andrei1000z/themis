@@ -49,6 +49,10 @@ export function route(text, on) {
   return null;
 }
 
+const PAGE = /\b(prezentar[ei]|slide|slideuri|slide-uri|pagina web|site|website|afis|poster|design|grafic interactiv|diagrama|joc|presentation|slides|web page|chart|game)\b/;
+/** True when the message asks for a page, slides, a design or a game: work for a model that writes HTML, not Atlas. */
+export const wantsPage = (text) => PAGE.test(plain(text));
+
 /** A tool result as the short plain text shown to the user and given to the model. */
 export function contextText(tool, args, r) {
   if (tool === 'calculator') return `${args.expression} = ${r.result}`;

@@ -112,6 +112,9 @@ test('route: which message goes to which tool', async () => {
   assert.equal(tool('tine minte ca imi place cafeaua', { ...on, memory: true }), 'remember');
   assert.deepEqual(route('Ține minte că mă cheamă Andrei', { memory: true }).args, { fact: 'mă cheamă Andrei' });
   assert.equal(tool('tine minte ca imi place cafeaua'), null); // memory off
+  const { wantsPage } = await import('../renderer/route.js');
+  assert.ok(wantsPage('Fă o prezentare (slide-uri) despre fotosinteza') && wantsPage('build a web page for my cafe'));
+  assert.ok(!wantsPage('salut, ce faci?') && !wantsPage('cat e 37 * 12'));
   assert.equal(tool('cat e 37 * 12', { ...on, calculator: false }), null); // a tool switched off never runs
   assert.equal(tool('cauta pe net stiri', { ...on, web: false }), null);
   assert.equal(withContext('37 * 12 = 444', 'cat e 37 * 12'), 'Context:\n37 * 12 = 444\n\nÎntrebare: cat e 37 * 12');

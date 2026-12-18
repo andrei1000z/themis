@@ -170,6 +170,8 @@ export const RO = {
   "Forget": "Uită",
   "{0} tools": "{0} unelte",
   "1 tool": "1 unealtă",
+  "Atlas 1 cannot make pages or slides, so {0} is making this one.": "Atlas 1 nu poate face pagini sau slide-uri, așa că le face {0}.",
+  "Atlas 1 cannot make pages or slides. Download a model such as Qwen 3.5 4B.": "Atlas 1 nu poate face pagini sau slide-uri. Descarcă un model ca Qwen 3.5 4B.",
   "Off": "Oprit",
   "Starting…": "Pornește…",
   "Error: {0}": "Eroare: {0}",
