@@ -45,6 +45,7 @@ const TOOL_UI = {
   current_time: ['schedule', t('Checking date and time'), () => ''],
   weather: ['partly_cloudy_day', t('Checking the weather'), (a) => a.place],
   remember: ['bookmark_add', t('Remembering'), (a) => a.fact],
+  run_javascript: ['code', t('Running code'), (a) => String(a.code ?? '').trim().split('\n')[0].slice(0, 80)],
 };
 const SUGGESTIONS = [t('What is the weather in Bucharest today?'), t('Make a presentation about the solar system'), t('Search the latest news about artificial intelligence'), t('Explain briefly how an LLM works')];
 const CREATE = { slides: t('Make a presentation (slides) about '), page: t('Build a web page for '), design: t('Design a poster for '), chart: t('Make an interactive chart of ') };
@@ -68,7 +69,8 @@ const settings = {
   ...stored,
 };
 // tools added in a later version start switched on for people who saved settings before
-settings.tools = { web: true, calculator: true, time: true, weather: true, memory: true, connectors: true, ...stored.tools };
+settings.tools = { web: true, calculator: true, time: true, weather: true, memory: true, connectors: true, code: true, ...stored.tools };
+settings.background ??= true;
 const saveSettings = () => localStorage.setItem('settings', JSON.stringify(settings));
 
 /** @type {Map<string, { caps: string[], size: number }>} */
@@ -426,7 +428,7 @@ async function runToolChecked(name, args, effort) {
     if (answer === 'deny') return { error: 'The user did not allow this tool call.' };
     if (answer === 'always') (settings.trusted.push(server), saveSettings());
   }
-  const result = await themis.runTool(name, args, { effort });
+  const result = name === 'run_javascript' ? await runJavaScript(String(args?.code ?? '')) : await themis.runTool(name, args, { effort });
   if (name === 'remember' && !result.error) memories = await themis.memory.list();
   return result;
 }
@@ -451,9 +453,41 @@ function friendlyError(text) {
   return text;
 }
 
+const RUN_JS = {
+  type: 'function',
+  function: {
+    name: 'run_javascript',
+    description: 'Run JavaScript in a sandbox and get its console output and return value. Use it for exact work on numbers, lists, dates, text or data the user gave you: statistics, sorting, unit conversions, date differences, parsing. The code is the body of an async function: `return` the result or console.log it. No DOM, no files, no network. 10 second limit.',
+    parameters: { type: 'object', properties: { code: { type: 'string', description: 'JavaScript code, e.g. const a = [3, 1, 2]; return a.sort((x, y) => x - y);' } }, required: ['code'] },
+  },
+};
+
 async function activeTools(caps) {
   const groups = Object.keys(settings.tools).filter((g) => settings.tools[g]);
-  return caps.includes('tools') && groups.length ? await themis.toolDefs(groups) : [];
+  if (!caps.includes('tools') || !groups.length) return [];
+  return [...(await themis.toolDefs(groups)), ...(settings.tools.code ? [RUN_JS] : [])];
+}
+
+/**
+ * Runs model-written code in a Web Worker: no DOM, no Node, and the page's CSP blocks the network. A worker that
+ * runs too long is terminated. The code is pasted into the worker script, so no eval is needed.
+ * @param {string} code
+ */
+function runJavaScript(code) {
+  const src = `const out = [];
+const fmt = (v) => { if (typeof v === 'string') return v; try { return JSON.stringify(v) ?? String(v); } catch { return String(v); } };
+for (const k of ['log', 'info', 'warn', 'error']) console[k] = (...a) => out.push(a.map(fmt).join(' '));
+(async () => {
+${code}
+})().then((r) => postMessage({ out, result: r === undefined ? undefined : fmt(r) }), (e) => postMessage({ out, error: String(e) }));`;
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const worker = new Worker(url);
+  return new Promise((resolve) => {
+    const finish = (r) => (clearTimeout(timer), worker.terminate(), URL.revokeObjectURL(url), resolve(r));
+    const timer = setTimeout(() => finish({ error: 'stopped after 10 seconds' }), 10000);
+    worker.onmessage = (e) => finish({ output: e.data.out.join('\n').slice(0, 4000) || undefined, result: e.data.result?.slice(0, 4000), error: e.data.error });
+    worker.onerror = (e) => (e.preventDefault(), finish({ error: e.message || 'the code did not run' }));
+  });
 }
 
 /** The only place that builds a chat request: warm-up and real turns must share an identical prefix so Ollama reuses its cache. */
@@ -1119,6 +1153,10 @@ $('searchInput').addEventListener('input', (e) => ((histQuery = /** @type {HTMLI
 const settingsDlg = /** @type {HTMLDialogElement} */ ($('settings'));
 const instructions = /** @type {HTMLTextAreaElement} */ ($('instructions'));
 const autoSpeak = /** @type {HTMLInputElement} */ ($('autoSpeak'));
+const bgRun = /** @type {HTMLInputElement} */ ($('bgRun'));
+const autoStart = /** @type {HTMLInputElement} */ ($('autoStart'));
+bgRun.addEventListener('change', () => ((settings.background = bgRun.checked), saveSettings(), themis.setBackground(bgRun.checked)));
+autoStart.addEventListener('change', () => themis.startWithWindows(autoStart.checked));
 // ---------- settings: memory, connectors, tasks ----------
 
 const empty = (text) => h('p', { class: 'empty' }, text);
@@ -1227,6 +1265,8 @@ const renderTheme = () => {
 function openSettings() {
   instructions.value = settings.instructions;
   autoSpeak.checked = settings.autoSpeak;
+  bgRun.checked = settings.background;
+  themis.startWithWindows().then((on) => (autoStart.checked = on));
   renderTheme();
   showPane('general');
   settingsDlg.showModal();
@@ -1268,6 +1308,7 @@ settingsDlg.addEventListener('close', () => {
 speechSynthesis.getVoices(); // voices load lazily; ask early so they are there when needed
 
 translatePage();
+themis.setBackground(settings.background);
 themis.setTheme(settings.theme);
 themis.setZoom(ZOOM[settings.size]);
 themis.appInfo().then((info) => {
@@ -1276,6 +1317,18 @@ themis.appInfo().then((info) => {
   fill($('update'), icon('upgrade'), t('Install version {0}', info.update.version));
   $('update').setAttribute('href', info.update.url);
   $('update').hidden = false;
+  if (!info.update.exe) return; // no installer attached: the link opens the release page
+  $('update').addEventListener('click', (e) => {
+    e.preventDefault();
+    if ($('update').classList.contains('busy')) return;
+    $('update').classList.add('busy');
+    themis.update.onProgress((p) => fill($('update'), icon('downloading'), t('Downloading the update… {0}%', Math.round(p * 100))));
+    themis.update.install().catch((/** @type {any} */ err) => {
+      $('update').classList.remove('busy');
+      fill($('update'), icon('upgrade'), t('Install version {0}', info.update.version));
+      toast(t('The update failed: {0}', err.message));
+    });
+  });
 });
 memories = await themis.memory.list();
 hw = await themis.hardware();

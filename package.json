@@ -1,7 +1,7 @@
 {
   "name": "themis",
   "productName": "Themis",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Local AI models on your own computer: chat, voice, web search, and our own Atlas 1.",
   "author": "andrei1000z",
   "license": "MIT",
@@ -45,6 +45,7 @@
       "hardware.js",
       "atlas.js",
       "mcp.js",
+      "build/icon.png",
       "renderer/**",
       "!node_modules/pdfjs-dist/{legacy,web,types,image_decoders,cmaps,standard_fonts,wasm,iccs}/**",
       "!node_modules/pdfjs-dist/build/{pdf.mjs,pdf.worker.mjs,pdf.sandbox*,pdf.renderer*}",

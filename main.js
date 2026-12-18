@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, screen, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, screen, session, shell, Tray } from 'electron';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getHardware } from './hardware.js';
@@ -112,14 +112,40 @@ const REPO = 'andrei1000z/themis';
 async function checkUpdate() {
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Themis' }, signal: AbortSignal.timeout(8000) });
-    const { tag_name: tag, html_url: url } = await res.json();
+    const { tag_name: tag, html_url: url, assets = [] } = await res.json();
     const num = (v) => String(v).replace(/^v/, '').split('.').map(Number);
     const [a, b] = [num(tag), num(app.getVersion())];
     const newer = a.length === 3 && a.every(Number.isInteger) && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0;
-    return newer && String(url).startsWith(`https://github.com/${REPO}/`) ? { version: a.join('.'), url } : null;
+    const exe = assets.find((x) => /\.exe$/i.test(x.name))?.browser_download_url;
+    const ours = (u) => String(u).startsWith(`https://github.com/${REPO}/`);
+    return newer && ours(url) ? { version: a.join('.'), url, exe: ours(exe) ? exe : null } : null;
   } catch {
     return null;
   }
+}
+
+/** Downloads the new installer, starts it silently and quits; the installer replaces this app and starts the new one. */
+async function installUpdate(sender) {
+  const update = await checkUpdate();
+  if (!update?.exe) throw new Error('no installer in the latest release');
+  const res = await fetch(update.exe, { headers: { 'User-Agent': 'Themis' } });
+  if (!res.ok || !res.body) throw new Error(`download failed (${res.status})`);
+  const total = Number(res.headers.get('content-length')) || 0;
+  const file = path.join(os.tmpdir(), `Themis-Setup-${update.version}.exe`);
+  const out = createWriteStream(file);
+  let done = 0;
+  let shown = 0;
+  for await (const chunk of res.body) {
+    if (!out.write(chunk)) await new Promise((r) => out.once('drain', () => r(null)));
+    done += chunk.length;
+    if (total && done / total - shown > 0.01) sender.send('update:progress', (shown = done / total));
+  }
+  await new Promise((resolve, reject) => out.end((/** @type {any} */ e) => (e ? reject(e) : resolve(null))));
+  if (total && done !== total) throw new Error('download cut short');
+  // --force-run: start the new version after a silent install
+  spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  quitting = true;
+  setTimeout(() => app.quit(), 300);
 }
 
 // ---------- speech to text (whisper.cpp) ----------
@@ -234,6 +260,28 @@ function savedBounds() {
   }
 }
 
+// ---------- background: tray icon, start with Windows ----------
+
+let quitting = false;
+let background = true; // closing the window hides it; scheduled tasks keep running
+/** @type {Tray | null} */
+let tray = null;
+
+function showWindow() {
+  const [win] = BrowserWindow.getAllWindows();
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function makeTray() {
+  tray = new Tray(nativeImage.createFromPath(path.join(here, 'build', 'icon.png')).resize({ width: 16, height: 16 }));
+  tray.setToolTip('Themis');
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Themis', click: showWindow }, { type: 'separator' }, { label: 'Quit', click: () => ((quitting = true), app.quit()) }]));
+  tray.on('click', showWindow);
+}
+
 function createWindow() {
   const saved = savedBounds();
   const win = new BrowserWindow({
@@ -250,7 +298,14 @@ function createWindow() {
   });
   win.removeMenu();
   if (saved.maximized) win.maximize();
-  win.once('ready-to-show', () => win.show());
+  // started by Windows at login: stay in the tray until clicked
+  win.once('ready-to-show', () => !process.argv.includes('--hidden') && win.show());
+  win.on('close', (e) => {
+    if (quitting || !background) return;
+    e.preventDefault();
+    win.hide();
+    tray?.displayBalloon({ title: 'Themis', content: 'Themis keeps running here, so scheduled tasks still run. Right-click the icon to quit.', iconType: 'info', noSound: true });
+  });
   // saved at the end of every move or resize: 'close' does not fire on every way the app can end
   const remember = () => writeFileSync(boundsFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
   for (const event of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(/** @type {any} */ (event), remember);
@@ -268,13 +323,8 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    const [win] = BrowserWindow.getAllWindows();
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
-    }
-  });
+  app.on('second-instance', showWindow);
+  app.on('before-quit', () => (quitting = true));
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     ipcMain.handle('hw:get', () => getHardware());
@@ -289,11 +339,13 @@ if (!app.requestSingleInstanceLock()) {
       if (isConnectorTool(n)) return callConnectorTool(n, args);
       return runTool(n, args, { effort: opts?.effort });
     });
-    ipcMain.handle('win:focus', (e) => {
-      const w = BrowserWindow.fromWebContents(e.sender);
-      if (w?.isMinimized()) w.restore();
-      w?.focus();
+    ipcMain.handle('win:focus', showWindow);
+    ipcMain.handle('app:background', (_e, on) => void (background = on !== false));
+    ipcMain.handle('app:login', (_e, on) => {
+      if (typeof on === 'boolean') app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] });
+      return app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
     });
+    ipcMain.handle('update:install', (e) => installUpdate(e.sender));
     ipcMain.handle('memory:list', () => readJson('memory.json', []));
     ipcMain.handle('memory:add', (_e, text) => remember(text));
     ipcMain.handle('memory:delete', async (_e, id) => writeJson('memory.json', (await readJson('memory.json', [])).filter((m) => m.id !== id)));
@@ -324,6 +376,7 @@ if (!app.requestSingleInstanceLock()) {
       spawn(process.execPath, [path.join(here, 'atlas.js'), '--serve', atlasDir()], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
     }
     createWindow();
+    makeTray();
   });
   app.on('window-all-closed', () => app.quit());
   // Always: after a crash or forced update the server may be one we no longer hold a handle to.

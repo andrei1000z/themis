@@ -8,7 +8,7 @@ The interface is in English, with Romanian available in Settings.
 
 ## Install
 
-1. Download `Themis-Setup-1.4.1.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+1. Download `Themis-Setup-1.5.0.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
 2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
 3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 1 works without it.
 
@@ -23,6 +23,9 @@ You need 64-bit Windows 10 or 11. Small models run with 8 GB of RAM; 4B-paramete
 - You can dictate with the microphone (whisper.cpp transcribes locally) or talk to the model in voice mode.
 - Chat history has full-text search, pinned chats, rename and Markdown export. A sent message can be edited and sent again.
 - Code in answers is coloured and has a copy button.
+- With "Run code" on, models that use tools can write JavaScript and run it in a sandbox (no files, no network, 10 second limit) to get exact results for statistics, dates, unit conversions or data you paste.
+- Closing the window keeps Themis in the tray, next to the clock, so scheduled tasks still run. Settings can turn this off and can start Themis with Windows. Quit from the tray icon's menu.
+- When a new version is out, one click downloads it, installs it and restarts the app.
 - Long chats keep working: when a conversation outgrows what the model can read, the oldest turns are left out.
 - Settings hold the theme, the language, the text size, the answer style (Precise, Balanced, Creative), personal instructions the model receives in every chat, and an option to read answers aloud.
 - On laptops without a dedicated graphics card, Themis starts Ollama with Vulkan acceleration on the integrated one. On an i7-1255U with Iris Xe, prompt reading went from about 25 to 105 tokens per second.
@@ -43,7 +46,7 @@ Settings > Connectors takes any MCP server that runs on your computer, for examp
 
 ### Scheduled tasks
 
-Settings > Tasks sends a prompt by itself at a set time (every day, Monday to Friday, or once), in a new chat, and shows a notification. Tasks run while Themis is open; a task missed today runs when you open the app.
+Settings > Tasks sends a prompt by itself at a set time (every day, Monday to Friday, or once), in a new chat, and shows a notification. Tasks run while Themis is running, also with the window closed to the tray; a task missed today runs when you open the app.
 
 ![Choosing models](docs/models.png)
 

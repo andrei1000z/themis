@@ -96,6 +96,7 @@
     <label class="menu-item"><span class="ms">calculate</span><span>Calculator</span><input type="checkbox" class="switch" data-tool="calculator"></label>
     <label class="menu-item"><span class="ms">schedule</span><span>Date and time</span><input type="checkbox" class="switch" data-tool="time"></label>
     <label class="menu-item"><span class="ms">partly_cloudy_day</span><span>Weather</span><input type="checkbox" class="switch" data-tool="weather"></label>
+    <label class="menu-item"><span class="ms">code</span><span>Run code</span><input type="checkbox" class="switch" data-tool="code"></label>
     <label class="menu-item"><span class="ms">bookmark</span><span>Memory</span><input type="checkbox" class="switch" data-tool="memory"></label>
     <label class="menu-item"><span class="ms">extension</span><span>Connectors</span><input type="checkbox" class="switch" data-tool="connectors"></label>
     <p id="toolsNote" class="menu-note" hidden>The selected model cannot use tools.</p>
@@ -145,6 +146,8 @@
       <div class="menu-label">Personal instructions</div>
       <textarea id="instructions" rows="4" maxlength="2000" placeholder="E.g.: My name is Ana and I am a student. Keep answers short and to the point."></textarea>
       <label class="menu-item"><span class="ms">volume_up</span><span>Read answers aloud</span><input type="checkbox" class="switch" id="autoSpeak"></label>
+      <label class="menu-item"><span class="ms">bottom_navigation</span><span>Keep running in the background when closed</span><input type="checkbox" class="switch" id="bgRun"></label>
+      <label class="menu-item"><span class="ms">power_settings_new</span><span>Start with Windows</span><input type="checkbox" class="switch" id="autoStart"></label>
       <button type="button" class="menu-item" id="openFolder"><span class="ms">folder_open</span><span>Open the chats folder</span></button>
     </section>
     <section data-pane="memory" hidden>
