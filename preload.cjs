@@ -16,4 +16,5 @@ contextBridge.exposeInMainWorld('themis', {
   openChatsFolder: call('chats:folder'),
   appInfo: call('app:info'),
   setTheme: call('theme:set'),
+  setZoom: call('zoom:set'),
 });

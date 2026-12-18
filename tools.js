@@ -219,7 +219,12 @@ async function readPage(url, query, budget) {
 // Sized for an integrated GPU reading ~100 tokens per second; each opened page costs a few seconds.
 const DEPTH = { low: [5, 1, 1200], medium: [5, 2, 1600], high: [6, 3, 2600] };
 
+const searched = new Map(); // shortcut: never emptied, a session makes a few dozen searches at most
+
 async function webSearch(query, effort) {
+  const key = `${effort} ${query}`;
+  const kept = searched.get(key);
+  if (kept && Date.now() - kept.at < 3e5) return kept.results; // answering again within 5 minutes reuses the pages
   const [count, pages, budget] = DEPTH[effort] ?? DEPTH.medium;
   const results = (await searchResults(query)).slice(0, count).map((r) => ({ ...r, snippet: r.snippet.slice(0, 320) }));
   await Promise.all(
@@ -231,6 +236,7 @@ async function webSearch(query, effort) {
       }
     }),
   );
+  searched.set(key, { at: Date.now(), results });
   return results;
 }
 

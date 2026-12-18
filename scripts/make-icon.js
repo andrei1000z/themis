@@ -4,9 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c4ee0"/><stop offset="1" stop-color="#b4418a"/></linearGradient></defs>
-  <path fill="url(#g)" d="M256 20c70 0 118 26 160 68s76 98 76 168-34 126-76 168-90 68-160 68-118-26-160-68S20 326 20 256 54 130 96 88s90-68 160-68z"/>
-  <g color="#fff" transform="translate(256 256) scale(0.86) translate(-256 -256)"><g fill="none" stroke="currentColor" stroke-width="22"><ellipse cx="256" cy="256" rx="178" ry="68"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(60 256 256)"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(120 256 256)"/></g><circle cx="256" cy="256" r="34" fill="currentColor"/></g>
+  <circle cx="256" cy="256" r="244" fill="#2b2e3a"/>
+  <g color="#9feaf9" transform="translate(256 256) scale(0.92) translate(-256 -256)"><g fill="none" stroke="currentColor" stroke-width="13"><ellipse cx="256" cy="256" rx="178" ry="68"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(60 256 256)"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(120 256 256)"/></g><g fill="currentColor"><circle cx="256" cy="256" r="22"/><circle cx="78" cy="256" r="17"/><circle cx="345" cy="410" r="17"/><circle cx="345" cy="102" r="17"/></g></g>
 </svg>`;
 
 app.whenReady().then(async () => {

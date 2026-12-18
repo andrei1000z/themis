@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session, shell } from 'electron';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getHardware } from './hardware.js';
@@ -78,7 +78,7 @@ async function listChats(query = '') {
       const c = JSON.parse(await fs.readFile(path.join(chatsDir(), f), 'utf8'));
       // shortcut: reads every file on each search, add an index once someone has thousands of chats
       if (q && ![c.title, ...c.messages.map((m) => (m.role === 'tool' ? '' : m.content))].some((t) => String(t).toLowerCase().includes(q))) continue;
-      out.push({ id: c.id, title: c.title, updated: c.updated });
+      out.push({ id: c.id, title: c.title, updated: c.updated, pinned: Boolean(c.pinned) });
     } catch {
       // skip a corrupt file instead of losing the whole list
     }
@@ -151,10 +151,26 @@ async function transcribe(wav) {
 
 const overlay = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#e4e1ec' : '#1b1b23', height: 44 });
 
+const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
+
+/** Where the window was last time, if that spot is still on a connected screen. */
+function savedBounds() {
+  try {
+    const b = JSON.parse(readFileSync(boundsFile(), 'utf8'));
+    const area = screen.getDisplayMatching(b).workArea;
+    const visible = b.x < area.x + area.width - 100 && b.x + b.width > area.x + 100 && b.y >= area.y - 10 && b.y < area.y + area.height - 60;
+    return visible ? b : {};
+  } catch {
+    return {}; // first launch
+  }
+}
+
 function createWindow() {
+  const saved = savedBounds();
   const win = new BrowserWindow({
     width: 1180,
     height: 780,
+    ...saved,
     minWidth: 560,
     minHeight: 520,
     show: false,
@@ -164,7 +180,11 @@ function createWindow() {
     webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
   win.removeMenu();
+  if (saved.maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
+  // saved at the end of every move or resize: 'close' does not fire on every way the app can end
+  const remember = () => writeFileSync(boundsFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }));
+  for (const event of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(/** @type {any} */ (event), remember);
   nativeTheme.on('updated', () => !win.isDestroyed() && win.setTitleBarOverlay(overlay()));
   // The app never navigates; links from model answers open in the real browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -196,6 +216,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('chats:export', (_e, id) => exportChat(id));
     ipcMain.handle('chats:folder', () => shell.openPath(chatsDir()));
     ipcMain.handle('app:info', async () => ({ version: app.getVersion(), update: await checkUpdate() }));
+    ipcMain.handle('zoom:set', (e, factor) => e.sender.setZoomFactor(Math.min(1.5, Math.max(0.7, Number(factor) || 1))));
     ipcMain.handle('theme:set', (_e, theme) => void (nativeTheme.themeSource = ['light', 'dark'].includes(theme) ? theme : 'system'));
     ipcMain.handle('chats:get', async (_e, id) => JSON.parse(await fs.readFile(chatFile(id), 'utf8')));
     ipcMain.handle('chats:save', (_e, chat) => saveChat(chat));

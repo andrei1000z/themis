@@ -15,7 +15,15 @@ function inline(s) {
   return s.replace(/\u0000(\d+)\u0000/g, (_, k) => `<code>${codes[k]}</code>`).replace(/\n/g, '<br>');
 }
 
-const LIST = /^\s*([-*+]|\d+[.)])\s+(.*)/;
+// Colours for code that is already HTML-escaped: comments, strings, keywords, numbers.
+// shortcut: one token pattern for every language, swap in a real highlighter if the colours start to mislead
+const TOKEN =
+  /((?<!:)\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?<![\w&])#(?=[ !])[^\n]*)|(&quot;(?:\\.|(?!&quot;)[^\n\\])*&quot;|&#39;(?:\\.|(?!&#39;)[^\n\\])*&#39;|`[^`\n]*`)|\b(as|async|await|break|case|catch|class|const|continue|def|default|do|elif|else|except|export|extends|false|False|finally|fn|for|from|func|function|if|impl|import|in|interface|lambda|let|match|new|None|not|null|pass|pub|raise|return|static|struct|switch|this|throw|true|True|try|typeof|undefined|use|var|void|while|with|yield)\b|(?<![\w#.])(\d+(?:\.\d+)?)\b/g;
+const PLAIN = /^(|text|txt|plaintext|markdown|md|output|console)$/i;
+const highlight = (code, language) =>
+  PLAIN.test(language) ? code : code.replace(TOKEN, (all, c, s, k) => `<span class="${c ? 'tc' : s ? 'ts' : k ? 'tk' : 'tn'}">${all}</span>`);
+
+const LIST =/^\s*([-*+]|\d+[.)])\s+(.*)/;
 const FENCE = /^\s*```/;
 const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()));
 const isTableAt = (lines, i) => /^\s*\|.*\|\s*$/.test(lines[i]) && /^\s*\|?\s*:?-{2,}[\s:|-]*$/.test(lines[i + 1] ?? '');
@@ -31,9 +39,10 @@ export function renderMarkdown(src) {
     let m;
     if (FENCE.test(l)) {
       const buf = [];
+      const language = /```\s*([\w+-]*)/.exec(l)?.[1] ?? '';
       for (i++; i < lines.length && !FENCE.test(lines[i]); i++) buf.push(lines[i]);
       i++;
-      out.push(`<pre><button class="copy ms" type="button" title="${t('Copy code')}">content_copy</button><code>${buf.join('\n')}</code></pre>`);
+      out.push(`<pre>${language ? `<span class="lang">${language}</span>` : ''}<button class="copy ms" type="button" title="${t('Copy code')}">content_copy</button><code>${highlight(buf.join('\n'), language)}</code></pre>`);
     } else if ((m = /^(#{1,6})\s+(.*)/.exec(l))) {
       out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
       i++;

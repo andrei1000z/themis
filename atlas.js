@@ -269,7 +269,7 @@ export function serve(dir, port = ATLAS_PORT) {
       let count = 0;
       let text = '';
       res.setHeader('Content-Type', 'application/x-ndjson');
-      for (const id of generate(model, chatIds(tok, messages), { maxNew: options.num_predict })) {
+      for (const id of generate(model, chatIds(tok, messages), { maxNew: options.num_predict, ...(options.temperature ? { temperature: Math.min(options.temperature, 0.8) } : {}) })) {
         if (id >= 0) {
           started ||= process.hrtime.bigint();
           count++;

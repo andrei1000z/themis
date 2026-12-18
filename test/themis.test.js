@@ -73,7 +73,9 @@ test('markdown: renders the basics and never lets HTML through', () => {
   assert.doesNotMatch(renderMarkdown('[x](javascript:alert(1))'), /<a /);
   assert.equal(renderMarkdown('[sursă](https://a.ro/x?y=1&z=2)'), '<p><a href="https://a.ro/x?y=1&amp;z=2" target="_blank" rel="noreferrer">sursă</a></p>');
   assert.equal(renderMarkdown('- a\n- b\n\n1. c'), '<ul><li>a</li><li>b</li></ul><ol><li>c</li></ol>');
-  assert.equal(renderMarkdown('```js\nlet a = 1 < 2;\n```'), '<pre><button class="copy ms" type="button" title="Copy code">content_copy</button><code>let a = 1 &lt; 2;</code></pre>');
+  assert.equal(renderMarkdown('```js\nlet a = 1 < 2;\n```'), '<pre><span class="lang">js</span><button class="copy ms" type="button" title="Copy code">content_copy</button><code><span class="tk">let</span> a = <span class="tn">1</span> &lt; <span class="tn">2</span>;</code></pre>');
+  assert.equal(renderMarkdown("```py\nx = 'it' # note\n```").match(/<code>(.*)<\/code>/)[1], 'x = <span class="ts">&#39;it&#39;</span> <span class="tc"># note</span>');
+  assert.equal(renderMarkdown('```\nfor you\n```'), '<pre><button class="copy ms" type="button" title="Copy code">content_copy</button><code>for you</code></pre>');
   assert.equal(renderMarkdown('| a | b |\n|---|---|\n| 1 | 2 |'), '<div class="table"><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table></div>');
   assert.equal(renderMarkdown('linia 1\nvezi https://a.ro.'), '<p>linia 1<br>vezi <a href="https://a.ro" target="_blank" rel="noreferrer">https://a.ro</a>.</p>');
   assert.equal(toSpeech('## Titlu\n**Salut** [aici](https://a.ro) `x`\n```\ncod\n```'), 'Titlu Salut aici x');
@@ -120,4 +122,13 @@ test('i18n: every interface text has a Romanian translation', async () => {
   assert.ok(keys.length > 80);
   for (const key of [...keys, ...CATALOG.map((m) => m.blurb)]) assert.ok(RO[key], `no Romanian text for: ${key}`);
   assert.equal(t('Install version {0}', '1.2.0'), 'Install version 1.2.0'); // English is the default
+});
+
+test('fitContext: drops the oldest turns whole and keeps the current one', async () => {
+  const { fitContext } = await import('../renderer/context.js');
+  const turn = (n) => [{ role: 'user', content: `q${n}`.padEnd(100) }, { role: 'assistant', content: `a${n}`.padEnd(100) }];
+  const history = [...turn(1), ...turn(2), { role: 'user', content: 'q3'.padEnd(500) }, { role: 'tool', content: 'r'.padEnd(500) }];
+  assert.equal(fitContext(history, 5000).length, 6);
+  assert.deepEqual(fitContext(history, 1250).map((m) => m.content.trim()), ['q2', 'a2', 'q3', 'r']);
+  assert.deepEqual(fitContext(history, 10).map((m) => m.content.trim()), ['q3', 'r']); // the current turn stays even when it is too long
 });

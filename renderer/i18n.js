@@ -152,6 +152,17 @@ export const RO = {
   "Graphics acceleration: off": "Accelerare grafică: oprită",
   "Copy code": "Copiază codul",
   "Language": "Limbă",
+  "Text size": "Mărimea textului",
+  "Small": "Mic",
+  "Normal": "Normal",
+  "Large": "Mare",
+  "Answer style": "Stilul răspunsului",
+  "Precise": "Precis",
+  "Creative": "Creativ",
+  "Pinned": "Fixate",
+  "Pin": "Fixează",
+  "Unpin": "Anulează fixarea",
+  "Scroll to the latest message": "Mergi la ultimul mesaj",
 };
 
 /** t('Install version {0}', '1.2.0'): the text in the current language, with {n} filled in. */

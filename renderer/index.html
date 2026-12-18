@@ -15,7 +15,7 @@
     <div class="onboard-scroll">
       <div class="onboard-inner">
         <header class="hero">
-          <div class="logo"><svg viewBox="40 40 432 432" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="22"><ellipse cx="256" cy="256" rx="178" ry="68"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(60 256 256)"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(120 256 256)"/></g><circle cx="256" cy="256" r="34" fill="currentColor"/></svg></div>
+          <div class="logo"><svg viewBox="40 40 432 432" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="13"><ellipse cx="256" cy="256" rx="178" ry="68"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(60 256 256)"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(120 256 256)"/></g><g fill="currentColor"><circle cx="256" cy="256" r="22"/><circle cx="78" cy="256" r="17"/><circle cx="345" cy="410" r="17"/><circle cx="345" cy="102" r="17"/></g></svg></div>
           <h1>Themis</h1>
           <p class="lead">AI models that run only on your computer.</p>
           <div id="hw" class="chips"></div>
@@ -48,7 +48,7 @@
       </div>
     </aside>
     <main id="main" class="empty">
-      <div id="messages"><div id="thread"></div></div>
+      <div id="messages"><div id="thread"></div><button id="toBottom" class="icon-btn" type="button" title="Scroll to the latest message" hidden><span class="ms">arrow_downward</span></button></div>
       <div id="greeting">
         <h1>How can I help?</h1>
         <div id="suggest" class="chips"></div>
@@ -104,6 +104,18 @@
     <div id="langSeg" class="seg">
       <button type="button" data-lang="en">English</button>
       <button type="button" data-lang="ro">Română</button>
+    </div>
+    <div class="menu-label">Text size</div>
+    <div id="sizeSeg" class="seg">
+      <button type="button" data-v="small">Small</button>
+      <button type="button" data-v="normal">Normal</button>
+      <button type="button" data-v="large">Large</button>
+    </div>
+    <div class="menu-label">Answer style</div>
+    <div id="styleSeg" class="seg">
+      <button type="button" data-v="precise">Precise</button>
+      <button type="button" data-v="balanced">Balanced</button>
+      <button type="button" data-v="creative">Creative</button>
     </div>
     <div class="menu-label">Personal instructions</div>
     <textarea id="instructions" rows="4" maxlength="2000" placeholder="E.g.: My name is Ana and I am a student. Keep answers short and to the point."></textarea>

@@ -1,4 +1,5 @@
 import { CATALOG, OURS, recommend } from './catalog.js';
+import { fitContext } from './context.js';
 import { lang, num, t, translatePage } from './i18n.js';
 import { renderMarkdown, toSpeech } from './md.js';
 import { contextText, route, withContext } from './route.js';
@@ -55,6 +56,8 @@ const settings = {
   lang: 'en',
   instructions: '',
   autoSpeak: false,
+  size: 'normal',
+  style: 'balanced',
   ...JSON.parse(localStorage.getItem('settings') ?? '{}'),
 };
 const saveSettings = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -424,10 +427,12 @@ function chatBody(model, caps, tools, history, lastStep = false) {
     messages: [{ role: 'system', content: systemPrompt(tools.length > 0) }, ...history],
     tools: tools.length && !lastStep ? tools : undefined, // the last step must answer in words (costs one prompt re-read)
     think: thinkParam(model, caps, settings.effort ?? 'low'),
-    options: { num_ctx: 8192 },
+    options: { num_ctx: 8192, temperature: TEMPERATURE[settings.style] },
   };
 }
 
+const TEMPERATURE = { precise: 0.2, creative: 1 }; // balanced keeps each model's own default
+const ZOOM = { small: 0.9, normal: 1, large: 1.15 };
 let warmKey = '';
 /** Loads the model and makes it read the system prompt and tool list ahead of time, so the first answer starts sooner. */
 async function warmUp() {
@@ -500,7 +505,8 @@ async function respond() {
       }
     }
     for (let step = 0; step < steps && !answered; step++) {
-      const history = chat.messages.filter((m) => m.role !== 'assistant' || m.content || m.tool_calls).map((m, k) => wire(m, caps, k < turnStart));
+      // Atlas reads about 720 tokens of history, Ollama models 8192 minus the system prompt, tools and the answer
+      const history = fitContext(chat.messages.filter((m) => m.role !== 'assistant' || m.content || m.tool_calls).map((m, k) => wire(m, caps, k < turnStart)), isOurs(model) ? 2400 : 16000);
       if (context) {
         const asked = history.findLast((m) => m.role === 'user');
         asked.content = withContext(context, asked.content);
@@ -514,6 +520,7 @@ async function respond() {
         body: JSON.stringify(chatBody(model, caps, tools, history, step === steps - 1)),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? t('Ollama answered {0}', res.status));
+      let drawn = 0;
       for await (const part of ndjson(res)) {
         if (part.error) throw new Error(part.error);
         const d = part.message ?? {};
@@ -521,8 +528,11 @@ async function respond() {
         if (d.content) msg.content += d.content;
         if (d.tool_calls) (msg.tool_calls ??= []).push(...d.tool_calls);
         if (part.done && part.eval_duration) speed = part.eval_count / (part.eval_duration / 1e9);
+        if (performance.now() - drawn < 50) continue; // a long answer is re-rendered whole, so not on every token
         view.update();
+        drawn = performance.now();
       }
+      view.update();
       if (!msg.tool_calls?.length) break;
       if (step === steps - 1) {
         delete msg.tool_calls; // out of steps: calls that will never run must not stay in the history
@@ -576,7 +586,7 @@ async function sendMessage(text) {
 
 async function renderHistory() {
   const query = histQuery;
-  const list = await themis.listChats(query);
+  const list = (await themis.listChats(query)).sort((a, b) => Number(b.pinned) - Number(a.pinned));
   if (query !== histQuery) return; // a newer search is already on its way
   const startOfDay = (ms) => new Date(ms).setHours(0, 0, 0, 0);
   const group = (ms) => {
@@ -588,7 +598,15 @@ async function renderHistory() {
     $('history'),
     !list.length && h('p', { class: 'empty' }, query ? t('No chat contains this text.') : t('Your chats will appear here.')),
     ...list.flatMap((c) => {
-      const head = group(c.updated) !== lastGroup && h('div', { class: 'menu-label' }, (lastGroup = group(c.updated)));
+      const section = c.pinned ? t('Pinned') : group(c.updated);
+      const head = section !== lastGroup && h('div', { class: 'menu-label' }, (lastGroup = section));
+      const pin = async (e) => {
+        e.stopPropagation();
+        const full = c.id === chat.id ? chat : await themis.getChat(c.id);
+        full.pinned = !c.pinned;
+        await themis.saveChat(full);
+        renderHistory();
+      };
       const title = h('span', { class: 'title' }, c.title);
       const rename = (e) => {
         e.stopPropagation();
@@ -633,6 +651,7 @@ async function renderHistory() {
           'div',
           { class: `hist ${c.id === chat.id ? 'active' : ''}`, role: 'button', tabindex: '0', onclick: () => loadChat(c.id), onkeydown: (e) => e.key === 'Enter' && loadChat(c.id), ondblclick: rename },
           title,
+          h('button', { class: 'icon-btn', title: c.pinned ? t('Unpin') : t('Pin'), onclick: pin }, icon('push_pin', c.pinned ? 'fill' : '')),
           h('button', { class: 'icon-btn', title: t('Rename'), onclick: rename }, icon('edit')),
           h('button', { class: 'icon-btn', title: t('Save as a Markdown file'), onclick: exportIt }, icon('download')),
           del,
@@ -963,6 +982,7 @@ $('pickBest').addEventListener('click', () => {
 $('suggest').replaceChildren(...SUGGESTIONS.map((s) => h('button', { class: 'chip', type: 'button', onclick: () => sendMessage(s) }, s)));
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('voice').hidden) (busy?.abort(), stopVoice());
+  else if (e.key === 'Escape' && !settingsDlg.open) busy?.abort();
   if ($('chat').hidden || !e.ctrlKey) return;
   if (e.key.toLowerCase() === 'n') (e.preventDefault(), startNewChat());
   if (e.key.toLowerCase() === 'k') (e.preventDefault(), document.body.classList.remove('side-closed'), $('searchInput').focus());
@@ -972,6 +992,8 @@ $('thread').addEventListener('click', (e) => {
   const copy = /** @type {HTMLElement} */ (e.target).closest('button.copy');
   if (copy) navigator.clipboard.writeText(copy.nextElementSibling?.textContent ?? '').then(() => toast(t('Code copied.')));
 });
+$('messages').addEventListener('scroll', () => ($('toBottom').hidden = nearBottom()));
+$('toBottom').addEventListener('click', scrollDown);
 $('searchInput').addEventListener('input', (e) => ((histQuery = /** @type {HTMLInputElement} */ (e.target).value.trim()), renderHistory()));
 
 // ---------- settings ----------
@@ -979,7 +1001,9 @@ $('searchInput').addEventListener('input', (e) => ((histQuery = /** @type {HTMLI
 const settingsDlg = /** @type {HTMLDialogElement} */ ($('settings'));
 const instructions = /** @type {HTMLTextAreaElement} */ ($('instructions'));
 const autoSpeak = /** @type {HTMLInputElement} */ ($('autoSpeak'));
+const SEGS = [['sizeSeg', 'size'], ['styleSeg', 'style']];
 const renderTheme = () => {
+  for (const [id, key] of SEGS) for (const b of $(id).children) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.v === /** @type {any} */ (settings)[key]);
   for (const b of $('langSeg').children) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.lang === lang);
   for (const b of $('themeSeg').children) b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.theme === settings.theme);
 };
@@ -1006,6 +1030,15 @@ $('langSeg').addEventListener('click', (e) => {
   saveSettings();
   location.reload(); // every text is resolved at load, so the simplest switch is a reload
 });
+for (const [id, key] of SEGS)
+  $(id).addEventListener('click', (e) => {
+    const v = /** @type {HTMLElement} */ (e.target).dataset.v;
+    if (!v) return;
+    /** @type {any} */ (settings)[key] = v;
+    saveSettings();
+    themis.setZoom(ZOOM[settings.size]);
+    renderTheme();
+  });
 $('openFolder').addEventListener('click', () => themis.openChatsFolder());
 settingsDlg.addEventListener('close', () => {
   settings.instructions = instructions.value;
@@ -1018,6 +1051,7 @@ speechSynthesis.getVoices(); // voices load lazily; ask early so they are there 
 
 translatePage();
 themis.setTheme(settings.theme);
+themis.setZoom(ZOOM[settings.size]);
 themis.appInfo().then((info) => {
   $('version').textContent = `Themis ${info.version}`;
   if (!info.update) return;

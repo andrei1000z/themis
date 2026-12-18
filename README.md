@@ -8,7 +8,7 @@ The interface is in English, with Romanian available in Settings.
 
 ## Install
 
-1. Download `Themis-Setup-1.2.0.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+1. Download `Themis-Setup-1.3.0.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
 2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
 3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 1 works without it.
 
@@ -21,8 +21,10 @@ You need 64-bit Windows 10 or 11. Small models run with 8 GB of RAM; 4B-paramete
 - Models that support tools can search the web, calculate, and check the date and the weather. Each tool has a switch in the "+" menu.
 - You can attach photos, PDFs and text files with the button, by pasting, or by dragging them into the window.
 - You can dictate with the microphone (whisper.cpp transcribes locally) or talk to the model in voice mode.
-- Chat history has full-text search, rename and Markdown export. A sent message can be edited and sent again.
-- Settings hold the theme, the language, personal instructions the model receives in every chat, and an option to read answers aloud.
+- Chat history has full-text search, pinned chats, rename and Markdown export. A sent message can be edited and sent again.
+- Code in answers is coloured and has a copy button.
+- Long chats keep working: when a conversation outgrows what the model can read, the oldest turns are left out.
+- Settings hold the theme, the language, the text size, the answer style (Precise, Balanced, Creative), personal instructions the model receives in every chat, and an option to read answers aloud.
 - On laptops without a dedicated graphics card, Themis starts Ollama with Vulkan acceleration on the integrated one. On an i7-1255U with Iris Xe, prompt reading went from about 25 to 105 tokens per second.
 
 ![Choosing models](docs/models.png)
@@ -43,6 +45,7 @@ The Atlas 1 weights are for non-commercial use only (CC BY-NC 4.0), because part
 | Ctrl+K | Search chats |
 | Ctrl+, | Settings |
 | Enter / Shift+Enter | Send / new line |
+| Esc | Stop the answer |
 
 ## For developers
 
