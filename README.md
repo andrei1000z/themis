@@ -8,7 +8,7 @@ The interface is in English, with Romanian available in Settings.
 
 ## Install
 
-1. Download `Themis-Setup-1.5.3.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+1. Download `Themis-Setup-1.5.4.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
 2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
 3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 3 works without it.
 
