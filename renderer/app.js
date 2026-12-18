@@ -1,5 +1,6 @@
 import { CATALOG, OURS, recommend } from './catalog.js';
 import { renderMarkdown, toSpeech } from './md.js';
+import { contextText, route, withContext } from './route.js';
 
 let OLLAMA = 'http://127.0.0.1:11434'; // replaced at startup by the server Themis runs itself
 const ATLAS = 'http://127.0.0.1:11436'; // our own models, served by atlas.js with the same chat API
@@ -475,9 +476,33 @@ async function respond() {
   /** @type {any} */
   let msg = null;
   let view = null;
+  let context = ''; // result of the tool the app chose for a model that cannot call tools itself
+  let answered = false;
   try {
-    for (let step = 0; step < steps; step++) {
+    const hit = isOurs(model) && route(chat.messages[turnStart].content, settings.tools);
+    if (hit) {
+      const t = { role: 'tool', tool_name: hit.tool, args: hit.args, content: '' };
+      chat.messages.push(t);
+      const tv = addView(t);
+      const result = await themis.runTool(hit.tool, hit.args, { effort: 'low' });
+      if (busy.signal.aborted) throw new DOMException('stopped', 'AbortError');
+      t.content = JSON.stringify(result);
+      tv.update();
+      if (!result.error) context = contextText(hit.tool, hit.args, result);
+      if (context && hit.tool !== 'web_search') {
+        // exact facts (a sum, the time, the forecast) are shown as they are: a 47M model would only garble them
+        msg = { role: 'assistant', content: context, model };
+        chat.messages.push(msg);
+        view = addView(msg);
+        answered = true;
+      }
+    }
+    for (let step = 0; step < steps && !answered; step++) {
       const history = chat.messages.filter((m) => m.role !== 'assistant' || m.content || m.tool_calls).map((m, k) => wire(m, caps, k < turnStart));
+      if (context) {
+        const asked = history.findLast((m) => m.role === 'user');
+        asked.content = withContext(context, asked.content);
+      }
       msg = { role: 'assistant', content: '', thinking: '', model };
       chat.messages.push(msg);
       view = addView(msg);
@@ -645,7 +670,7 @@ function renderComposerState() {
   const eff = EFFORTS[settings.effort ?? 'low'];
   $('modelBtn').replaceChildren(icon('deployed_code'), h('span', {}, settings.model ? label(settings.model) : 'Alege un model'), icon('expand_more'));
   $('effortBtn').replaceChildren(icon(eff.icon), h('span', {}, eff.label), icon('expand_more'));
-  $('toolsNote').hidden = !settings.model || caps.includes('tools');
+  $('toolsNote').hidden = !settings.model || caps.includes('tools') || isOurs(settings.model);
   $('modelMenu').replaceChildren(
     ...[...installed].map(([id, m]) =>
       h(

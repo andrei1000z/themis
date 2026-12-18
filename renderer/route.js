@@ -1,0 +1,64 @@
+// Tool use for models that cannot call tools themselves (Atlas 1): the app picks the tool by rules on the
+// user's message, runs it, and hands the result to the model inside the user turn.
+
+/** Lowercase, no diacritics, same length as the input (people type "cat e ceasul" as often as "cât e ceasul"). */
+const plain = (s) => s.replace(/[^\x20-\x7e]/g, (c) => c.normalize('NFD').replace(/\p{M}/gu, '') || c).toLowerCase();
+
+const SEARCH = /^\s*(te rog,?\s+)?(cauta|gaseste)(-mi)?(\s+pe\s+(net|internet|web|google))?\s*(despre\s+)?/;
+const NEWS = /\b(stiri|stirile|ultimele|recent|recente|pretul|cine a castigat)\b|\bpe (net|internet|google)\b/;
+const TIME = /\b(cat e ceasul|cat este ceasul|ce ora|cat e ora|ce zi|ce data|in ce (an|luna|zi)|ce an e)\b/;
+const WEATHER = /\b(vremea|cate grade|ploua|ninge|meteo|temperatura)\b/;
+const NOT_A_PLACE = new Set(['azi', 'astazi', 'maine', 'acum', 'weekend', 'seara', 'dimineata', 'noapte', 'saptamana', 'momentul', 'moment', 'zilele', 'urmatoarele', 'afara']);
+
+/** The arithmetic expression inside a message, in the calculator's syntax, or '' when there is none. */
+function arithmetic(t) {
+  const s = t
+    .replace(/(\d)\s*(?:x|×|ori|inmultit cu)\s*(?=\d)/g, '$1*')
+    .replace(/(\d)\s*(?::|÷|impartit la)\s*(?=\d)/g, '$1/')
+    .replace(/(\d)\s*plus\s*(?=\d)/g, '$1+')
+    .replace(/(\d)\s*minus\s*(?=\d)/g, '$1-')
+    .replace(/(\d),(?=\d)/g, '$1.');
+  const m = s.match(/[\d(][\d\s.()]*(?:[+\-*/^][\s(]*\d[\d\s.()]*)+/);
+  if (!m) return '';
+  // "24/7" or "2024-2025" inside ordinary talk is not a sum: the message must ask for one, or be mostly the expression
+  const asks = /\b(cat|calcul|rezultat|socot)/.test(s) || s.includes('=');
+  return asks || m[0].replace(/\s/g, '').length >= s.replace(/\s/g, '').length * 0.6 ? m[0].trim() : '';
+}
+
+/**
+ * @param {string} text the user's message
+ * @param {Record<string, boolean>} on tool groups switched on in the menu (web, calculator, time, weather)
+ * @returns {{ tool: string, args: Record<string, string> } | null}
+ */
+export function route(text, on) {
+  const t = plain(text);
+  const asked = t.match(SEARCH); // an explicit "caută ..." wins over every other rule
+  if (on.web && asked) return { tool: 'web_search', args: { query: text.slice(asked[0].length).trim() || text.trim() } };
+  const expression = on.calculator ? arithmetic(t) : '';
+  if (expression) return { tool: 'calculator', args: { expression } };
+  if (on.time && TIME.test(t)) return { tool: 'current_time', args: {} };
+  if (on.weather && WEATHER.test(t)) {
+    const words = (t.match(/\b(?:in|la|din|pentru)\s+([a-z-]+(?:\s+[a-z-]+)?)/)?.[1] ?? '').split(/\s+/);
+    const place = words.slice(0, words.findIndex((w) => NOT_A_PLACE.has(w)) >>> 0).join(' ');
+    return { tool: 'weather', args: { place: place || 'București' } }; // shortcut: fixed default city, make it a setting if asked
+  }
+  if (on.web && NEWS.test(t)) return { tool: 'web_search', args: { query: text.trim() } };
+  return null;
+}
+
+/** A tool result as the short plain text shown to the user and given to the model. */
+export function contextText(tool, args, r) {
+  if (tool === 'calculator') return `${args.expression} = ${r.result}`;
+  if (tool === 'current_time') return `Acum este ${r.local}.`;
+  if (tool === 'weather') {
+    const days = r.days.map((d) => `${d.date}: ${d.min_c}…${d.max_c} °C, ${d.sky}, șanse de ploaie ${d.rain_chance_percent}%`);
+    return [`Vremea în ${r.place}: ${r.now.temperature_c} °C (se simt ca ${r.now.feels_like_c} °C), ${r.now.sky}, vânt ${r.now.wind_kmh} km/h, umiditate ${r.now.humidity_percent}%.`, ...days].join('\n');
+  }
+  return r.results
+    .map((x, i) => `${i + 1}. ${x.title}: ${String(x.snippet || x.content || '').replace(/\s+/g, ' ').slice(0, 320)}`)
+    .join('\n')
+    .slice(0, 1200);
+}
+
+/** The user turn Atlas is trained on when a tool ran. Keep byte-exact: the training data uses this format. */
+export const withContext = (context, question) => `Context:\n${context}\n\nÎntrebare: ${question}`;

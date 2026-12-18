@@ -17,7 +17,7 @@ export const CATALOG = [
 ];
 
 // Our own models. They run in Themis's own engine (atlas.js), not in Ollama.
-export const OURS = [{ id: 'atlas-1', name: 'Atlas 1', size: 0.09, blurb: 'Primul nostru model, antrenat de la zero în română. 47M parametri: mic și rapid, bun de conversație scurtă, fără unelte.' }];
+export const OURS = [{ id: 'atlas-1', name: 'Atlas 1', size: 0.09, blurb: 'Primul nostru model, antrenat de la zero în română. 47M parametri: mic și rapid, bun de conversație scurtă. Uneltele le alege aplicația pentru el.' }];
 
 /**
  * Picks up to three models for this machine. A model that fits in VRAM runs fast; on CPU only

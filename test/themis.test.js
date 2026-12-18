@@ -92,3 +92,24 @@ test('Atlas 1 engine matches PyTorch', { skip: !existsSync('vendor/atlas/atlas1.
   assert.deepEqual([...generate(model, ref.prompt_ids, { maxNew: 16, temperature: 0, repPenalty: 1 })].filter((id) => id >= 0), ref.greedy);
   assert.equal(new TextDecoder().decode(Buffer.concat(out.map((id) => tok.bytes(id)))).trim(), ref.greedy_text.trim());
 });
+
+test('route: which message goes to which tool', async () => {
+  const { contextText, route, withContext } = await import('../renderer/route.js');
+  const on = { web: true, calculator: true, time: true, weather: true };
+  const tool = (text, groups = on) => route(text, groups)?.tool ?? null;
+  assert.deepEqual(route('cat e 37 * 12', on), { tool: 'calculator', args: { expression: '37 * 12' } });
+  assert.equal(calculate(route('Cât face 12,5 ori 4 plus 2?', on).args.expression), 52);
+  assert.equal(calculate(route('100 împărțit la 8', on).args.expression), 12.5);
+  assert.equal(tool('cat e ceasul'), 'current_time');
+  assert.equal(tool('În ce an suntem?'), 'current_time');
+  assert.deepEqual(route('cum e vremea in cluj azi', on).args, { place: 'cluj' });
+  assert.deepEqual(route('ploua maine?', on), { tool: 'weather', args: { place: 'București' } });
+  assert.deepEqual(route('cauta pe net ultimele stiri despre Simona Halep', on), { tool: 'web_search', args: { query: 'ultimele stiri despre Simona Halep' } });
+  assert.equal(tool('cine a câștigat meciul de aseară'), 'web_search');
+  for (const chat of ['salut', 'Salut, ce faci?', 'spune-mi o poveste', 'sunt disponibil 24/7 pentru tine', 'am fost la mare in 2024-2025', 'de doua ori pe zi']) assert.equal(tool(chat), null, chat);
+  assert.equal(tool('cat e 37 * 12', { ...on, calculator: false }), null); // a tool switched off never runs
+  assert.equal(tool('cauta pe net stiri', { ...on, web: false }), null);
+  assert.equal(withContext('37 * 12 = 444', 'cat e 37 * 12'), 'Context:\n37 * 12 = 444\n\nÎntrebare: cat e 37 * 12');
+  assert.equal(contextText('calculator', { expression: '37 * 12' }, { result: 444 }), '37 * 12 = 444');
+  assert.ok(contextText('web_search', {}, { results: Array.from({ length: 9 }, () => ({ title: 'T', snippet: 'x'.repeat(400) })) }).length <= 1200);
+});

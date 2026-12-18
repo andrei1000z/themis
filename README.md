@@ -6,7 +6,7 @@ Themis este o aplicație de chat pentru Windows care rulează modele AI direct p
 
 ## Instalare
 
-1. Descarcă `Themis-Setup-1.0.0.exe` din [ultima versiune](https://github.com/andrei1000z/themis/releases/latest) și rulează-l.
+1. Descarcă `Themis-Setup-1.1.0.exe` din [ultima versiune](https://github.com/andrei1000z/themis/releases/latest) și rulează-l.
 2. Installerul nu e semnat digital, așa că Windows SmartScreen poate afișa un avertisment. Apasă „More info”, apoi „Run anyway”.
 3. Pentru modelele mari, instalează și [Ollama](https://ollama.com/download). Atlas 1 merge și fără Ollama.
 
@@ -29,7 +29,7 @@ Ai nevoie de Windows 10 sau 11 pe 64 de biți. Cu 8 GB de RAM merg modelele mici
 
 Atlas 1 este un model de 47 de milioane de parametri, antrenat de la zero pe text în română. Vine în installer și rulează pe un motor scris pentru el în JavaScript, cu produsul matrice-vector în WebAssembly SIMD (`atlas.js`). Testele compară motorul cu implementarea din PyTorch, token cu token.
 
-E un model foarte mic. Ține o conversație scurtă în română, dar greșește des la fapte și nu poate folosi unelte. Pentru întrebări serioase alege un model din lista Ollama.
+E un model foarte mic. Ține o conversație scurtă în română, dar greșește des la fapte. Nu poate cere singur o unealtă, așa că aplicația alege în locul lui după cuvintele din mesaj: un calcul merge la calculator, „cât e ceasul” la ceas, „vremea în Cluj” la prognoză, iar „caută…” la căutarea web. Calculul, ora și vremea sunt afișate direct, iar rezultatele căutării îi sunt date modelului ca să răspundă pe baza lor. Pentru întrebări serioase alege un model din lista Ollama.
 
 Greutățile Atlas 1 pot fi folosite doar necomercial (CC BY-NC 4.0), pentru că o parte din textele de antrenare au această licență.
 
