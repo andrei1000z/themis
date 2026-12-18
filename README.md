@@ -8,9 +8,9 @@ The interface is in English, with Romanian available in Settings.
 
 ## Install
 
-1. Download `Themis-Setup-1.5.1.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+1. Download `Themis-Setup-1.5.2.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
 2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
-3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 1 works without it.
+3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 3 works without it.
 
 You need 64-bit Windows 10 or 11. Small models run with 8 GB of RAM; 4B-parameter models run well with 16 GB.
 
@@ -38,7 +38,7 @@ Ask for a presentation, a web page, a poster, a chart or a small game, or pick o
 
 ### Memory
 
-With Memory on, models that use tools can save facts about you ("I study law", "I prefer short answers") and read them in every chat. Atlas 1 saves one when you write "ține minte că…". Settings > Memory lists everything saved; you can add, delete or clear it.
+With Memory on, models that use tools can save facts about you ("I study law", "I prefer short answers") and read them in every chat. Atlas 3 saves one when you write "ține minte că…". Settings > Memory lists everything saved; you can add, delete or clear it.
 
 ### Connectors (MCP)
 
@@ -50,13 +50,13 @@ Settings > Tasks sends a prompt by itself at a set time (every day, Monday to Fr
 
 ![Choosing models](docs/models.png)
 
-## Atlas 1
+## Atlas 3
 
-Atlas 1 is a 47-million-parameter model trained from scratch on Romanian text. It ships in the installer and runs on an engine written for it in JavaScript, with the matrix-vector product in WebAssembly SIMD (`atlas.js`). The tests compare the engine with the PyTorch implementation, token by token. On an i7-1255U it writes about 60 tokens per second.
+Atlas 3 is the third training round of our own model (the app called earlier rounds Atlas 1). It is a 47-million-parameter model trained from scratch on Romanian text. It ships in the installer and runs on an engine written for it in JavaScript, with the matrix-vector product in WebAssembly SIMD (`atlas.js`). The tests compare the engine with the PyTorch implementation, token by token. On an i7-1255U it writes about 60 tokens per second.
 
 It is a very small model. It holds a short conversation in Romanian and often gets facts wrong. It cannot ask for a tool on its own, so the app picks one from the words in your message: a sum goes to the calculator, "cât e ceasul" to the clock, "vremea în Cluj" to the forecast, and "caută…" to web search. Sums, the time and the weather are shown directly. Search results are given to the model so it can answer from them.
 
-The Atlas 1 weights are for non-commercial use only (CC BY-NC 4.0), because part of the training text carries that license.
+The Atlas 3 weights are for non-commercial use only (CC BY-NC 4.0), because part of the training text carries that license.
 
 ## Shortcuts
 
@@ -74,7 +74,7 @@ The app is built with Electron and plain JavaScript, with no framework and no bu
 
 ```
 npm install
-npm run vendor     # downloads the Atlas 1 weights and whisper.cpp into vendor/
+npm run vendor     # downloads the Atlas 3 weights and whisper.cpp into vendor/
 npm start
 npm run lint
 npm run typecheck
@@ -85,11 +85,11 @@ npm run build      # writes the installer to release/
 Main files:
 
 - `main.js` starts the window, the app's own Ollama server (port 11435) and the Atlas process (port 11436).
-- `atlas.js` holds the tokenizer, the model and the server for Atlas 1.
+- `atlas.js` holds the tokenizer, the model and the server for Atlas 3.
 - `tools.js` holds the tools: calculator, web search, weather, date.
 - `mcp.js` is the MCP client for connectors.
 - `renderer/` holds the interface. `renderer/i18n.js` has the Romanian texts and `renderer/route.js` picks tools for Atlas.
 
 ## Licenses
 
-The code is MIT licensed. The installer also contains whisper.cpp and the Whisper small model (MIT), the Google Sans Flex (OFL) and Material Symbols (Apache 2.0) fonts, pdf.js (Apache 2.0) and the Atlas 1 weights (CC BY-NC 4.0).
+The code is MIT licensed. The installer also contains whisper.cpp and the Whisper small model (MIT), the Google Sans Flex (OFL) and Material Symbols (Apache 2.0) fonts, pdf.js (Apache 2.0) and the Atlas 3 weights (CC BY-NC 4.0).

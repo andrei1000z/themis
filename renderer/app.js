@@ -550,9 +550,9 @@ async function respond() {
   let model = settings.model ?? '';
   const page = wantsPage(chat.messages.findLast((m) => m.role === 'user')?.content ?? '');
   if (isOurs(model) && page) {
-    const stand = pageModel(); // Atlas 1 (47M) cannot write HTML: hand this one answer to a model that can
+    const stand = pageModel(); // Atlas (47M) cannot write HTML: hand this one answer to a model that can
     if (stand) model = stand;
-    toast(stand ? t('Atlas 1 cannot make pages or slides, so {0} is making this one.', label(stand)) : t('Atlas 1 cannot make pages or slides. Download a model such as Qwen 3.5 4B.'));
+    toast(stand ? t('Atlas 3 cannot make pages or slides, so {0} is making this one.', label(stand)) : t('Atlas 3 cannot make pages or slides. Download a model such as Qwen 3.5 4B.'));
   }
   const effort = settings.effort ?? 'low';
   const caps = installed.get(model)?.caps ?? [];
