@@ -73,7 +73,7 @@ test('markdown: renders the basics and never lets HTML through', () => {
   assert.doesNotMatch(renderMarkdown('[x](javascript:alert(1))'), /<a /);
   assert.equal(renderMarkdown('[sursă](https://a.ro/x?y=1&z=2)'), '<p><a href="https://a.ro/x?y=1&amp;z=2" target="_blank" rel="noreferrer">sursă</a></p>');
   assert.equal(renderMarkdown('- a\n- b\n\n1. c'), '<ul><li>a</li><li>b</li></ul><ol><li>c</li></ol>');
-  assert.equal(renderMarkdown('```js\nlet a = 1 < 2;\n```'), '<pre><button class="copy ms" type="button" title="Copiază codul">content_copy</button><code>let a = 1 &lt; 2;</code></pre>');
+  assert.equal(renderMarkdown('```js\nlet a = 1 < 2;\n```'), '<pre><button class="copy ms" type="button" title="Copy code">content_copy</button><code>let a = 1 &lt; 2;</code></pre>');
   assert.equal(renderMarkdown('| a | b |\n|---|---|\n| 1 | 2 |'), '<div class="table"><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table></div>');
   assert.equal(renderMarkdown('linia 1\nvezi https://a.ro.'), '<p>linia 1<br>vezi <a href="https://a.ro" target="_blank" rel="noreferrer">https://a.ro</a>.</p>');
   assert.equal(toSpeech('## Titlu\n**Salut** [aici](https://a.ro) `x`\n```\ncod\n```'), 'Titlu Salut aici x');
@@ -112,4 +112,12 @@ test('route: which message goes to which tool', async () => {
   assert.equal(withContext('37 * 12 = 444', 'cat e 37 * 12'), 'Context:\n37 * 12 = 444\n\nÎntrebare: cat e 37 * 12');
   assert.equal(contextText('calculator', { expression: '37 * 12' }, { result: 444 }), '37 * 12 = 444');
   assert.ok(contextText('web_search', {}, { results: Array.from({ length: 9 }, () => ({ title: 'T', snippet: 'x'.repeat(400) })) }).length <= 1200);
+});
+
+test('i18n: every interface text has a Romanian translation', async () => {
+  const { RO, t } = await import('../renderer/i18n.js');
+  const keys = [...readFileSync('renderer/app.js', 'utf8').matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]);
+  assert.ok(keys.length > 80);
+  for (const key of [...keys, ...CATALOG.map((m) => m.blurb)]) assert.ok(RO[key], `no Romanian text for: ${key}`);
+  assert.equal(t('Install version {0}', '1.2.0'), 'Install version 1.2.0'); // English is the default
 });

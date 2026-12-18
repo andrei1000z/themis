@@ -1,72 +1,70 @@
 # Themis
 
-Themis este o aplicație de chat pentru Windows care rulează modele AI direct pe calculatorul tău. Conversațiile rămân pe disc, la tine. Internetul e folosit doar când descarci un model, când pornești căutarea web sau vremea și la verificarea de versiune nouă de la pornire.
+Themis is a Windows chat app that runs AI models on your own computer. Your chats stay on your disk. The app goes online only to download a model, to run web search or weather when you turn them on, and to check for a new version at startup.
 
-![Conversație în Themis](docs/chat.png)
+The interface is in English, with Romanian available in Settings.
 
-## Instalare
+![A chat in Themis](docs/chat.png)
 
-1. Descarcă `Themis-Setup-1.1.0.exe` din [ultima versiune](https://github.com/andrei1000z/themis/releases/latest) și rulează-l.
-2. Installerul nu e semnat digital, așa că Windows SmartScreen poate afișa un avertisment. Apasă „More info”, apoi „Run anyway”.
-3. Pentru modelele mari, instalează și [Ollama](https://ollama.com/download). Atlas 1 merge și fără Ollama.
+## Install
 
-Ai nevoie de Windows 10 sau 11 pe 64 de biți. Cu 8 GB de RAM merg modelele mici, cu 16 GB merg bine cele de 4B parametri.
+1. Download `Themis-Setup-1.2.0.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
+3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 1 works without it.
 
-## Ce face
+You need 64-bit Windows 10 or 11. Small models run with 8 GB of RAM; 4B-parameter models run well with 16 GB.
 
-- La prima pornire îți citește memoria, procesorul și placa video, iar butonul „Alege cele mai bune modele” îți recomandă ce se potrivește pe calculatorul tău.
-- Răspunsurile apar pe măsură ce sunt scrise. Poți alege modelul și cât de mult să gândească (Rapid, Echilibrat, Profund).
-- Modelele care știu să folosească unelte pot căuta pe web, calcula, afla data și vremea. Fiecare unealtă se oprește din meniul „+”.
-- Poți atașa poze, PDF-uri și fișiere text, prin buton, lipire sau tragere în fereastră.
-- Dictezi cu microfonul (transcrierea o face whisper.cpp, local) sau vorbești cu modelul în modul voce.
-- Istoricul are căutare în tot textul conversațiilor, redenumire și export în Markdown. Un mesaj trimis poate fi editat și retrimis.
-- Din setări alegi tema, scrii instrucțiuni personale pe care modelul le primește la fiecare conversație și poți cere ca răspunsurile să fie citite cu voce tare.
-- Pe laptopurile fără placă video dedicată, Themis pornește Ollama cu accelerare Vulkan pe placa integrată. Pe un i7-1255U cu Iris Xe, citirea promptului a crescut de la aproximativ 25 la 105 tokeni pe secundă.
+## What it does
 
-![Alegerea modelelor](docs/models.png)
+- On first launch it reads your RAM, processor and graphics card, and "Pick the best models" recommends what fits your machine.
+- Answers appear as they are written. You choose the model and how much it should think (Fast, Balanced, Deep).
+- Models that support tools can search the web, calculate, and check the date and the weather. Each tool has a switch in the "+" menu.
+- You can attach photos, PDFs and text files with the button, by pasting, or by dragging them into the window.
+- You can dictate with the microphone (whisper.cpp transcribes locally) or talk to the model in voice mode.
+- Chat history has full-text search, rename and Markdown export. A sent message can be edited and sent again.
+- Settings hold the theme, the language, personal instructions the model receives in every chat, and an option to read answers aloud.
+- On laptops without a dedicated graphics card, Themis starts Ollama with Vulkan acceleration on the integrated one. On an i7-1255U with Iris Xe, prompt reading went from about 25 to 105 tokens per second.
+
+![Choosing models](docs/models.png)
 
 ## Atlas 1
 
-Atlas 1 este un model de 47 de milioane de parametri, antrenat de la zero pe text în română. Vine în installer și rulează pe un motor scris pentru el în JavaScript, cu produsul matrice-vector în WebAssembly SIMD (`atlas.js`). Testele compară motorul cu implementarea din PyTorch, token cu token.
+Atlas 1 is a 47-million-parameter model trained from scratch on Romanian text. It ships in the installer and runs on an engine written for it in JavaScript, with the matrix-vector product in WebAssembly SIMD (`atlas.js`). The tests compare the engine with the PyTorch implementation, token by token. On an i7-1255U it writes about 60 tokens per second.
 
-E un model foarte mic. Ține o conversație scurtă în română, dar greșește des la fapte. Nu poate cere singur o unealtă, așa că aplicația alege în locul lui după cuvintele din mesaj: un calcul merge la calculator, „cât e ceasul” la ceas, „vremea în Cluj” la prognoză, iar „caută…” la căutarea web. Calculul, ora și vremea sunt afișate direct, iar rezultatele căutării îi sunt date modelului ca să răspundă pe baza lor. Pentru întrebări serioase alege un model din lista Ollama.
+It is a very small model. It holds a short conversation in Romanian and often gets facts wrong. It cannot ask for a tool on its own, so the app picks one from the words in your message: a sum goes to the calculator, "cât e ceasul" to the clock, "vremea în Cluj" to the forecast, and "caută…" to web search. Sums, the time and the weather are shown directly. Search results are given to the model so it can answer from them.
 
-Greutățile Atlas 1 pot fi folosite doar necomercial (CC BY-NC 4.0), pentru că o parte din textele de antrenare au această licență.
+The Atlas 1 weights are for non-commercial use only (CC BY-NC 4.0), because part of the training text carries that license.
 
-## Scurtături
+## Shortcuts
 
-| Taste | Acțiune |
+| Keys | Action |
 |---|---|
-| Ctrl+N | Conversație nouă |
-| Ctrl+K | Caută în conversații |
-| Ctrl+, | Setări |
-| Enter / Shift+Enter | Trimite / rând nou |
+| Ctrl+N | New chat |
+| Ctrl+K | Search chats |
+| Ctrl+, | Settings |
+| Enter / Shift+Enter | Send / new line |
 
-## Pentru dezvoltatori
+## For developers
 
-Aplicația e făcută cu Electron și JavaScript simplu, fără framework și fără pas de build pentru interfață.
+The app is built with Electron and plain JavaScript, with no framework and no build step for the interface.
 
 ```
 npm install
-npm run vendor     # descarcă greutățile Atlas 1 și whisper.cpp în vendor/
+npm run vendor     # downloads the Atlas 1 weights and whisper.cpp into vendor/
 npm start
 npm run lint
 npm run typecheck
 npm test
-npm run build      # scrie installerul în release/
+npm run build      # writes the installer to release/
 ```
 
-Fișierele principale:
+Main files:
 
-- `main.js` pornește fereastra, serverul Ollama propriu (portul 11435) și procesul Atlas (portul 11436).
-- `atlas.js` conține tokenizerul, modelul și serverul pentru Atlas 1.
-- `tools.js` conține uneltele: calculator, căutare web, vreme, dată.
-- `renderer/` conține interfața.
+- `main.js` starts the window, the app's own Ollama server (port 11435) and the Atlas process (port 11436).
+- `atlas.js` holds the tokenizer, the model and the server for Atlas 1.
+- `tools.js` holds the tools: calculator, web search, weather, date.
+- `renderer/` holds the interface. `renderer/i18n.js` has the Romanian texts and `renderer/route.js` picks tools for Atlas.
 
-## Licențe
+## Licenses
 
-Codul are licența MIT. Installerul mai conține whisper.cpp și modelul Whisper small (MIT), fonturile Google Sans Flex (OFL) și Material Symbols (Apache 2.0), pdf.js (Apache 2.0) și greutățile Atlas 1 (CC BY-NC 4.0).
-
-## In English
-
-Themis is a Windows desktop app for chatting with AI models that run on your own machine, through Ollama and through a small built-in engine for Atlas 1, a 47M-parameter Romanian model trained from scratch. The interface is in Romanian. Download the installer from the [latest release](https://github.com/andrei1000z/themis/releases/latest).
+The code is MIT licensed. The installer also contains whisper.cpp and the Whisper small model (MIT), the Google Sans Flex (OFL) and Material Symbols (Apache 2.0) fonts, pdf.js (Apache 2.0) and the Atlas 1 weights (CC BY-NC 4.0).

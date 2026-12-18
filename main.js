@@ -96,10 +96,10 @@ async function saveChat(chat) {
 /** Saves a conversation as a Markdown file the user picks. */
 async function exportChat(id) {
   const c = JSON.parse(await fs.readFile(chatFile(id), 'utf8'));
-  const name = String(c.title || 'conversatie').replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').trim().slice(0, 60) || 'conversatie';
+  const name = String(c.title || 'chat').replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').trim().slice(0, 60) || 'chat';
   const { filePath } = await dialog.showSaveDialog({ defaultPath: `${name}.md`, filters: [{ name: 'Markdown', extensions: ['md'] }] });
   if (!filePath) return false;
-  const parts = c.messages.filter((m) => m.role !== 'tool' && m.content).map((m) => `## ${m.role === 'user' ? 'Tu' : (m.model ?? 'Themis')}\n\n${m.content}`);
+  const parts = c.messages.filter((m) => m.role !== 'tool' && m.content).map((m) => `## ${m.role === 'user' ? 'You' : (m.model ?? 'Themis')}\n\n${m.content}`);
   await fs.writeFile(filePath, `# ${c.title}\n\n${parts.join('\n\n')}\n`);
   return true;
 }
@@ -171,7 +171,8 @@ function createWindow() {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // a reload (the language switch) is allowed
+  win.webContents.on('will-navigate', (e, url) => url !== win.webContents.getURL() && e.preventDefault());
   win.loadFile(path.join(here, 'renderer', 'index.html'));
 }
 

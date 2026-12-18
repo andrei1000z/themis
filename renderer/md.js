@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Minimal Markdown to HTML. Everything is HTML-escaped first, so model output can never inject markup.
 
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -32,7 +33,7 @@ export function renderMarkdown(src) {
       const buf = [];
       for (i++; i < lines.length && !FENCE.test(lines[i]); i++) buf.push(lines[i]);
       i++;
-      out.push(`<pre><button class="copy ms" type="button" title="Copiază codul">content_copy</button><code>${buf.join('\n')}</code></pre>`);
+      out.push(`<pre><button class="copy ms" type="button" title="${t('Copy code')}">content_copy</button><code>${buf.join('\n')}</code></pre>`);
     } else if ((m = /^(#{1,6})\s+(.*)/.exec(l))) {
       out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
       i++;

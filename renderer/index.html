@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ro">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http://127.0.0.1:11434 http://127.0.0.1:11435 http://127.0.0.1:11436; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:">
@@ -15,99 +15,104 @@
     <div class="onboard-scroll">
       <div class="onboard-inner">
         <header class="hero">
-          <div class="logo"><span class="ms fill">balance</span></div>
+          <div class="logo"><svg viewBox="40 40 432 432" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="22"><ellipse cx="256" cy="256" rx="178" ry="68"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(60 256 256)"/><ellipse cx="256" cy="256" rx="178" ry="68" transform="rotate(120 256 256)"/></g><circle cx="256" cy="256" r="34" fill="currentColor"/></svg></div>
           <h1>Themis</h1>
-          <p class="lead">Modele AI care rulează doar pe calculatorul tău.</p>
+          <p class="lead">AI models that run only on your computer.</p>
           <div id="hw" class="chips"></div>
-          <button id="pickBest" class="btn filled big"><span class="ms">auto_awesome</span>Alege cele mai bune modele</button>
+          <button id="pickBest" class="btn filled big"><span class="ms">auto_awesome</span>Pick the best models</button>
           <p id="ollamaMsg" class="notice" hidden></p>
         </header>
-        <h2>Modelele noastre</h2>
+        <h2>Our models</h2>
         <div id="ours" class="cards"></div>
-        <h2 id="modelsTitle">Modele locale</h2>
+        <h2 id="modelsTitle">Local models</h2>
         <div id="models" class="cards"></div>
       </div>
     </div>
     <footer class="onboard-bar">
       <span id="onboardHint"></span>
-      <button id="continue" class="btn filled" disabled>Continuă<span class="ms">arrow_forward</span></button>
+      <button id="continue" class="btn filled" disabled>Continue<span class="ms">arrow_forward</span></button>
     </footer>
   </section>
 
   <section id="chat" class="view" hidden>
-    <button id="toggleSide" class="icon-btn" title="Arată sau ascunde istoricul"><span class="ms">menu</span></button>
+    <button id="toggleSide" class="icon-btn" title="Show or hide history"><span class="ms">menu</span></button>
     <aside id="side">
-      <button id="newChat" class="btn tonal"><span class="ms">edit_square</span>Conversație nouă</button>
-      <label id="search"><span class="ms">search</span><input id="searchInput" type="search" placeholder="Caută în conversații" aria-label="Caută în conversații"></label>
-      <nav id="history" aria-label="Istoric conversații"></nav>
+      <button id="newChat" class="btn tonal"><span class="ms">edit_square</span>New chat</button>
+      <label id="search"><span class="ms">search</span><input id="searchInput" type="search" placeholder="Search chats" aria-label="Search chats"></label>
+      <nav id="history" aria-label="Chat history"></nav>
       <a id="update" class="btn tonal" target="_blank" hidden></a>
       <div class="row">
-        <button id="openModels" class="btn text"><span class="ms">deployed_code</span>Modele</button>
+        <button id="openModels" class="btn text"><span class="ms">deployed_code</span>Models</button>
         <span class="grow"></span>
-        <button id="openSettings" class="icon-btn" title="Setări (Ctrl+,)"><span class="ms">settings</span></button>
+        <button id="openSettings" class="icon-btn" title="Settings (Ctrl+,)"><span class="ms">settings</span></button>
       </div>
     </aside>
     <main id="main" class="empty">
       <div id="messages"><div id="thread"></div></div>
       <div id="greeting">
-        <h1>Cu ce te ajut?</h1>
+        <h1>How can I help?</h1>
         <div id="suggest" class="chips"></div>
       </div>
       <form id="composer">
         <div id="attachments"></div>
-        <textarea id="input" rows="1" placeholder="Scrie un mesaj…" aria-label="Mesaj"></textarea>
+        <textarea id="input" rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
         <div class="row">
-          <button type="button" id="plus" class="icon-btn tonal" popovertarget="plusMenu" title="Atașează și unelte"><span class="ms">add</span></button>
+          <button type="button" id="plus" class="icon-btn tonal" popovertarget="plusMenu" title="Attach and tools"><span class="ms">add</span></button>
           <button type="button" id="modelBtn" class="chip-btn" popovertarget="modelMenu" title="Model"></button>
-          <button type="button" id="effortBtn" class="chip-btn" popovertarget="effortMenu" title="Efort"></button>
+          <button type="button" id="effortBtn" class="chip-btn" popovertarget="effortMenu" title="Effort"></button>
           <span class="grow"></span>
-          <button type="button" id="mic" class="icon-btn" title="Dictează"><span class="ms">mic</span></button>
-          <button type="submit" id="send" class="send" data-mode="voice" title="Vorbește cu Themis">
+          <button type="button" id="mic" class="icon-btn" title="Dictate"><span class="ms">mic</span></button>
+          <button type="submit" id="send" class="send" data-mode="voice" title="Talk to Themis">
             <span class="ms fill" data-i="voice">graphic_eq</span>
             <span class="ms" data-i="send">arrow_upward</span>
             <span class="ms fill" data-i="stop">stop</span>
           </button>
         </div>
       </form>
-      <p class="fine">Totul rulează local, pe calculatorul tău.</p>
+      <p class="fine">Everything runs locally, on your computer.</p>
     </main>
   </section>
 
   <div id="plusMenu" popover class="menu">
-    <button type="button" class="menu-item" id="attachBtn"><span class="ms">attach_file</span><span>Adaugă poze sau fișiere</span></button>
-    <div class="menu-label">Unelte</div>
-    <label class="menu-item"><span class="ms">travel_explore</span><span>Căutare web</span><input type="checkbox" class="switch" data-tool="web"></label>
+    <button type="button" class="menu-item" id="attachBtn"><span class="ms">attach_file</span><span>Add photos or files</span></button>
+    <div class="menu-label">Tools</div>
+    <label class="menu-item"><span class="ms">travel_explore</span><span>Web search</span><input type="checkbox" class="switch" data-tool="web"></label>
     <label class="menu-item"><span class="ms">calculate</span><span>Calculator</span><input type="checkbox" class="switch" data-tool="calculator"></label>
-    <label class="menu-item"><span class="ms">schedule</span><span>Data și ora</span><input type="checkbox" class="switch" data-tool="time"></label>
-    <label class="menu-item"><span class="ms">partly_cloudy_day</span><span>Vremea</span><input type="checkbox" class="switch" data-tool="weather"></label>
-    <p id="toolsNote" class="menu-note" hidden>Modelul ales nu știe să folosească unelte.</p>
+    <label class="menu-item"><span class="ms">schedule</span><span>Date and time</span><input type="checkbox" class="switch" data-tool="time"></label>
+    <label class="menu-item"><span class="ms">partly_cloudy_day</span><span>Weather</span><input type="checkbox" class="switch" data-tool="weather"></label>
+    <p id="toolsNote" class="menu-note" hidden>The selected model cannot use tools.</p>
   </div>
   <div id="modelMenu" popover class="menu"></div>
   <div id="effortMenu" popover class="menu"></div>
 
   <div id="voice" hidden>
-    <button id="voiceClose" class="icon-btn" title="Închide"><span class="ms">close</span></button>
-    <button id="blob" class="blob" title="Atinge ca să întrerupi"></button>
+    <button id="voiceClose" class="icon-btn" title="Close"><span class="ms">close</span></button>
+    <button id="blob" class="blob" title="Tap to interrupt"></button>
     <p id="voiceState"></p>
     <p id="voiceCaption"></p>
   </div>
 
   <dialog id="settings">
-    <h2>Setări</h2>
-    <div class="menu-label">Temă</div>
+    <h2>Settings</h2>
+    <div class="menu-label">Theme</div>
     <div id="themeSeg" class="seg">
-      <button type="button" data-theme="system">Sistem</button>
-      <button type="button" data-theme="light">Luminoasă</button>
-      <button type="button" data-theme="dark">Întunecată</button>
+      <button type="button" data-theme="system">System</button>
+      <button type="button" data-theme="light">Light</button>
+      <button type="button" data-theme="dark">Dark</button>
     </div>
-    <div class="menu-label">Instrucțiuni personale</div>
-    <textarea id="instructions" rows="4" maxlength="2000" placeholder="Ex.: Mă cheamă Ana și sunt studentă. Răspunde scurt și la obiect."></textarea>
-    <label class="menu-item"><span class="ms">volume_up</span><span>Citește răspunsurile cu voce tare</span><input type="checkbox" class="switch" id="autoSpeak"></label>
-    <button type="button" class="menu-item" id="openFolder"><span class="ms">folder_open</span><span>Deschide folderul cu conversații</span></button>
+    <div class="menu-label">Language</div>
+    <div id="langSeg" class="seg">
+      <button type="button" data-lang="en">English</button>
+      <button type="button" data-lang="ro">Română</button>
+    </div>
+    <div class="menu-label">Personal instructions</div>
+    <textarea id="instructions" rows="4" maxlength="2000" placeholder="E.g.: My name is Ana and I am a student. Keep answers short and to the point."></textarea>
+    <label class="menu-item"><span class="ms">volume_up</span><span>Read answers aloud</span><input type="checkbox" class="switch" id="autoSpeak"></label>
+    <button type="button" class="menu-item" id="openFolder"><span class="ms">folder_open</span><span>Open the chats folder</span></button>
     <div class="row">
       <span id="version" class="fine"></span>
       <span class="grow"></span>
-      <button type="button" id="settingsClose" class="btn filled">Gata</button>
+      <button type="button" id="settingsClose" class="btn filled">Done</button>
     </div>
   </dialog>
 
