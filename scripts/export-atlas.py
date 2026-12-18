@@ -1,6 +1,6 @@
 """Copies the trained Atlas 1 into vendor/atlas in the form atlas.js reads, plus reference values for the test.
 
-    py scripts/export-atlas.py            (reads ../atlas/run, never writes there)
+    py scripts/export-atlas.py [checkpoint name in ../atlas/run]   (reads there, never writes)
 """
 import json
 import os
@@ -21,7 +21,7 @@ from chatfmt import normalize, prompt  # noqa: E402
 from model import Atlas, generate  # noqa: E402
 
 os.makedirs(OUT, exist_ok=True)
-ck = torch.load(os.path.join(ATLAS, "run", "atlas1_chat_fp16.pt"), map_location="cpu", weights_only=False)
+ck = torch.load(os.path.join(ATLAS, "run", sys.argv[1] if len(sys.argv) > 1 else "atlas3r1_chat_fp16.pt"), map_location="cpu", weights_only=False)
 tensors = []
 with open(os.path.join(OUT, "atlas1.bin"), "wb") as f:
     for name, t in ck["model"].items():
