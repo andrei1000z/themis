@@ -8,6 +8,7 @@ const SEARCH = /^\s*(te rog,?\s+)?(cauta|gaseste)(-mi)?(\s+pe\s+(net|internet|we
 const NEWS = /\b(stiri|stirile|ultimele|recent|recente|pretul|cine a castigat)\b|\bpe (net|internet|google)\b/;
 const TIME = /\b(cat e ceasul|cat este ceasul|ce ora|cat e ora|ce zi|ce data|in ce (an|luna|zi)|ce an e)\b/;
 const WEATHER = /\b(vremea|cate grade|ploua|ninge|meteo|temperatura)\b/;
+const REMEMBER = /^\s*(?:te rog,?\s+)?(?:tine minte|retine|memoreaza|remember)(?:\s+(?:ca|that))?\s+(.{3,})/;
 const NOT_A_PLACE = new Set(['azi', 'astazi', 'maine', 'acum', 'weekend', 'seara', 'dimineata', 'noapte', 'saptamana', 'momentul', 'moment', 'zilele', 'urmatoarele', 'afara']);
 
 /** The arithmetic expression inside a message, in the calculator's syntax, or '' when there is none. */
@@ -32,6 +33,8 @@ function arithmetic(t) {
  */
 export function route(text, on) {
   const t = plain(text);
+  const keep = on.memory && t.match(REMEMBER);
+  if (keep) return { tool: 'remember', args: { fact: text.trim().slice(keep[0].length - keep[1].length).trim() } };
   const asked = t.match(SEARCH); // an explicit "caută ..." wins over every other rule
   if (on.web && asked) return { tool: 'web_search', args: { query: text.slice(asked[0].length).trim() || text.trim() } };
   const expression = on.calculator ? arithmetic(t) : '';
@@ -49,6 +52,7 @@ export function route(text, on) {
 /** A tool result as the short plain text shown to the user and given to the model. */
 export function contextText(tool, args, r) {
   if (tool === 'calculator') return `${args.expression} = ${r.result}`;
+  if (tool === 'remember') return `Am reținut: ${args.fact}`;
   if (tool === 'current_time') return `Acum este ${r.local}.`;
   if (tool === 'weather') {
     const days = r.days.map((d) => `${d.date}: ${d.min_c}…${d.max_c} °C, ${d.sky}, șanse de ploaie ${d.rain_chance_percent}%`);

@@ -8,7 +8,7 @@ The interface is in English, with Romanian available in Settings.
 
 ## Install
 
-1. Download `Themis-Setup-1.3.0.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+1. Download `Themis-Setup-1.4.0.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
 2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
 3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 1 works without it.
 
@@ -26,6 +26,24 @@ You need 64-bit Windows 10 or 11. Small models run with 8 GB of RAM; 4B-paramete
 - Long chats keep working: when a conversation outgrows what the model can read, the oldest turns are left out.
 - Settings hold the theme, the language, the text size, the answer style (Precise, Balanced, Creative), personal instructions the model receives in every chat, and an option to read answers aloud.
 - On laptops without a dedicated graphics card, Themis starts Ollama with Vulkan acceleration on the integrated one. On an i7-1255U with Iris Xe, prompt reading went from about 25 to 105 tokens per second.
+
+### Pages, slides and designs
+
+Ask for a presentation, a web page, a poster, a chart or a small game, or pick one under "Create" in the "+" menu. The model writes a single HTML page and Themis shows it next to the chat, live. From the panel you can reload it, go full screen, open it in your browser or save it as an `.html` file. The page runs in a sandbox: it can load libraries over https but cannot reach the app or your files.
+
+![A presentation made by Qwen 3.5 4B](docs/artifact.png)
+
+### Memory
+
+With Memory on, models that use tools can save facts about you ("I study law", "I prefer short answers") and read them in every chat. Atlas 1 saves one when you write "ține minte că…". Settings > Memory lists everything saved; you can add, delete or clear it.
+
+### Connectors (MCP)
+
+Settings > Connectors takes any MCP server that runs on your computer, for example `npx -y @modelcontextprotocol/server-filesystem C:\Users\you\Documents`. Themis starts it and offers its tools to the model. Before each tool call it asks you, with the exact arguments; you can allow a connector for good.
+
+### Scheduled tasks
+
+Settings > Tasks sends a prompt by itself at a set time (every day, Monday to Friday, or once), in a new chat, and shows a notification. Tasks run while Themis is open; a task missed today runs when you open the app.
 
 ![Choosing models](docs/models.png)
 
@@ -66,6 +84,7 @@ Main files:
 - `main.js` starts the window, the app's own Ollama server (port 11435) and the Atlas process (port 11436).
 - `atlas.js` holds the tokenizer, the model and the server for Atlas 1.
 - `tools.js` holds the tools: calculator, web search, weather, date.
+- `mcp.js` is the MCP client for connectors.
 - `renderer/` holds the interface. `renderer/i18n.js` has the Romanian texts and `renderer/route.js` picks tools for Atlas.
 
 ## Licenses

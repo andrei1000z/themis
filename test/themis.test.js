@@ -109,6 +109,9 @@ test('route: which message goes to which tool', async () => {
   assert.deepEqual(route('cauta pe net ultimele stiri despre Simona Halep', on), { tool: 'web_search', args: { query: 'ultimele stiri despre Simona Halep' } });
   assert.equal(tool('cine a câștigat meciul de aseară'), 'web_search');
   for (const chat of ['salut', 'Salut, ce faci?', 'spune-mi o poveste', 'sunt disponibil 24/7 pentru tine', 'am fost la mare in 2024-2025', 'de doua ori pe zi']) assert.equal(tool(chat), null, chat);
+  assert.equal(tool('tine minte ca imi place cafeaua', { ...on, memory: true }), 'remember');
+  assert.deepEqual(route('Ține minte că mă cheamă Andrei', { memory: true }).args, { fact: 'mă cheamă Andrei' });
+  assert.equal(tool('tine minte ca imi place cafeaua'), null); // memory off
   assert.equal(tool('cat e 37 * 12', { ...on, calculator: false }), null); // a tool switched off never runs
   assert.equal(tool('cauta pe net stiri', { ...on, web: false }), null);
   assert.equal(withContext('37 * 12 = 444', 'cat e 37 * 12'), 'Context:\n37 * 12 = 444\n\nÎntrebare: cat e 37 * 12');
@@ -131,4 +134,37 @@ test('fitContext: drops the oldest turns whole and keeps the current one', async
   assert.equal(fitContext(history, 5000).length, 6);
   assert.deepEqual(fitContext(history, 1250).map((m) => m.content.trim()), ['q2', 'a2', 'q3', 'r']);
   assert.deepEqual(fitContext(history, 10).map((m) => m.content.trim()), ['q3', 'r']); // the current turn stays even when it is too long
+});
+
+test('mcp: starts a stdio server, lists its tools and calls one', async () => {
+  const { McpServer, slug } = await import('../mcp.js');
+  const server = await new McpServer('Fake Math', `"${process.execPath}" scripts/fake-mcp.js`).start(15000);
+  try {
+    assert.deepEqual(server.tools.map((t) => t.name), ['add']);
+    assert.deepEqual(await server.call('add', { a: 2, b: 40 }), { text: '42' });
+    assert.deepEqual(await server.call('add', { a: 'x', b: 1 }), { error: 'a must be a number' });
+    assert.equal(slug('Fake Math!'), 'fake_math');
+  } finally {
+    server.stop();
+  }
+  assert.match((await server.call('add', { a: 1, b: 1 })).error, /not running/);
+});
+
+test('tasks: a task runs once per slot, never early, weekdays skip weekends', async () => {
+  const { dueSlot } = await import('../renderer/tasks.js');
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m); // December 2026: the 18th is a Friday
+  const task = { time: '08:00', repeat: 'daily', last: at(17, 12).getTime() };
+  assert.equal(dueSlot(task, at(18, 7, 59)), 0);
+  assert.equal(dueSlot(task, at(18, 8, 1)), at(18, 8).getTime());
+  assert.equal(dueSlot({ ...task, last: at(18, 8, 1).getTime() }, at(18, 20)), 0); // already ran today
+  assert.equal(dueSlot({ ...task, last: at(18, 9).getTime() }, at(18, 10)), 0); // created after today's slot: first run tomorrow
+  assert.equal(dueSlot({ ...task, repeat: 'weekdays' }, at(19, 9)), 0); // Saturday
+  assert.equal(dueSlot({ ...task, repeat: 'weekdays' }, at(21, 9)), at(21, 8).getTime()); // Monday
+});
+
+test('md: html and svg blocks get a preview button and come back raw', async () => {
+  const { liveBlocks } = await import('../renderer/md.js');
+  const md = 'Gata:\n```html\n<h1>a & b</h1>\n```\nși\n```svg\n<svg/>\n```';
+  assert.match(renderMarkdown(md), /<pre data-lang="html">.*<button class="preview"/);
+  assert.deepEqual(liveBlocks(md), [{ lang: 'html', code: '<h1>a & b</h1>\n' }, { lang: 'svg', code: '<svg/>\n' }]);
 });

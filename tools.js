@@ -282,7 +282,7 @@ function currentTime(timezone) {
 
 // ---------- registry ----------
 
-const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
+export const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 
 /** Tool groups, as toggled in the composer menu. */
 export const TOOLS = {

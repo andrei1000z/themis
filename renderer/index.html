@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http://127.0.0.1:11434 http://127.0.0.1:11435 http://127.0.0.1:11436; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src http://127.0.0.1:11434 http://127.0.0.1:11435 http://127.0.0.1:11436; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; worker-src 'self' blob:; frame-src artifact:">
   <title>Themis</title>
   <link rel="stylesheet" href="../node_modules/@fontsource-variable/google-sans-flex/wght.css">
   <link rel="stylesheet" href="../node_modules/material-symbols/rounded.css">
@@ -71,15 +71,33 @@
       </form>
       <p class="fine">Everything runs locally, on your computer.</p>
     </main>
+    <aside id="artifact" hidden>
+      <div class="bar">
+        <span class="ms">web</span><b id="artTitle">Preview</b><span class="grow"></span>
+        <button type="button" id="artReload" class="icon-btn" title="Reload"><span class="ms">refresh</span></button>
+        <button type="button" id="artFull" class="icon-btn" title="Full screen"><span class="ms">fullscreen</span></button>
+        <button type="button" id="artBrowser" class="icon-btn" title="Open in the browser"><span class="ms">open_in_new</span></button>
+        <button type="button" id="artSave" class="icon-btn" title="Save as an HTML file"><span class="ms">download</span></button>
+        <button type="button" id="artClose" class="icon-btn" title="Close"><span class="ms">close</span></button>
+      </div>
+      <iframe id="artFrame" title="Preview" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock" allow="fullscreen"></iframe>
+    </aside>
   </section>
 
   <div id="plusMenu" popover class="menu">
     <button type="button" class="menu-item" id="attachBtn"><span class="ms">attach_file</span><span>Add photos or files</span></button>
+    <div class="menu-label">Create</div>
+    <button type="button" class="menu-item" data-create="slides"><span class="ms">slideshow</span><span>Slides</span></button>
+    <button type="button" class="menu-item" data-create="page"><span class="ms">web</span><span>Web page</span></button>
+    <button type="button" class="menu-item" data-create="design"><span class="ms">palette</span><span>Design</span></button>
+    <button type="button" class="menu-item" data-create="chart"><span class="ms">monitoring</span><span>Chart</span></button>
     <div class="menu-label">Tools</div>
     <label class="menu-item"><span class="ms">travel_explore</span><span>Web search</span><input type="checkbox" class="switch" data-tool="web"></label>
     <label class="menu-item"><span class="ms">calculate</span><span>Calculator</span><input type="checkbox" class="switch" data-tool="calculator"></label>
     <label class="menu-item"><span class="ms">schedule</span><span>Date and time</span><input type="checkbox" class="switch" data-tool="time"></label>
     <label class="menu-item"><span class="ms">partly_cloudy_day</span><span>Weather</span><input type="checkbox" class="switch" data-tool="weather"></label>
+    <label class="menu-item"><span class="ms">bookmark</span><span>Memory</span><input type="checkbox" class="switch" data-tool="memory"></label>
+    <label class="menu-item"><span class="ms">extension</span><span>Connectors</span><input type="checkbox" class="switch" data-tool="connectors"></label>
     <p id="toolsNote" class="menu-note" hidden>The selected model cannot use tools.</p>
   </div>
   <div id="modelMenu" popover class="menu"></div>
@@ -93,39 +111,85 @@
   </div>
 
   <dialog id="settings">
-    <h2>Settings</h2>
-    <div class="menu-label">Theme</div>
-    <div id="themeSeg" class="seg">
-      <button type="button" data-theme="system">System</button>
-      <button type="button" data-theme="light">Light</button>
-      <button type="button" data-theme="dark">Dark</button>
+    <div class="row set-head"><h2>Settings</h2><span class="grow"></span><span id="version" class="fine"></span></div>
+    <div id="setTabs" class="seg tabs">
+      <button type="button" data-tab="general">General</button>
+      <button type="button" data-tab="memory">Memory</button>
+      <button type="button" data-tab="connectors">Connectors</button>
+      <button type="button" data-tab="tasks">Tasks</button>
     </div>
-    <div class="menu-label">Language</div>
-    <div id="langSeg" class="seg">
-      <button type="button" data-lang="en">English</button>
-      <button type="button" data-lang="ro">Română</button>
-    </div>
-    <div class="menu-label">Text size</div>
-    <div id="sizeSeg" class="seg">
-      <button type="button" data-v="small">Small</button>
-      <button type="button" data-v="normal">Normal</button>
-      <button type="button" data-v="large">Large</button>
-    </div>
-    <div class="menu-label">Answer style</div>
-    <div id="styleSeg" class="seg">
-      <button type="button" data-v="precise">Precise</button>
-      <button type="button" data-v="balanced">Balanced</button>
-      <button type="button" data-v="creative">Creative</button>
-    </div>
-    <div class="menu-label">Personal instructions</div>
-    <textarea id="instructions" rows="4" maxlength="2000" placeholder="E.g.: My name is Ana and I am a student. Keep answers short and to the point."></textarea>
-    <label class="menu-item"><span class="ms">volume_up</span><span>Read answers aloud</span><input type="checkbox" class="switch" id="autoSpeak"></label>
-    <button type="button" class="menu-item" id="openFolder"><span class="ms">folder_open</span><span>Open the chats folder</span></button>
-    <div class="row">
-      <span id="version" class="fine"></span>
-      <span class="grow"></span>
-      <button type="button" id="settingsClose" class="btn filled">Done</button>
-    </div>
+    <section data-pane="general">
+      <div class="menu-label">Theme</div>
+      <div id="themeSeg" class="seg">
+        <button type="button" data-theme="system">System</button>
+        <button type="button" data-theme="light">Light</button>
+        <button type="button" data-theme="dark">Dark</button>
+      </div>
+      <div class="menu-label">Language</div>
+      <div id="langSeg" class="seg">
+        <button type="button" data-lang="en">English</button>
+        <button type="button" data-lang="ro">Română</button>
+      </div>
+      <div class="menu-label">Text size</div>
+      <div id="sizeSeg" class="seg">
+        <button type="button" data-v="small">Small</button>
+        <button type="button" data-v="normal">Normal</button>
+        <button type="button" data-v="large">Large</button>
+      </div>
+      <div class="menu-label">Answer style</div>
+      <div id="styleSeg" class="seg">
+        <button type="button" data-v="precise">Precise</button>
+        <button type="button" data-v="balanced">Balanced</button>
+        <button type="button" data-v="creative">Creative</button>
+      </div>
+      <div class="menu-label">Personal instructions</div>
+      <textarea id="instructions" rows="4" maxlength="2000" placeholder="E.g.: My name is Ana and I am a student. Keep answers short and to the point."></textarea>
+      <label class="menu-item"><span class="ms">volume_up</span><span>Read answers aloud</span><input type="checkbox" class="switch" id="autoSpeak"></label>
+      <button type="button" class="menu-item" id="openFolder"><span class="ms">folder_open</span><span>Open the chats folder</span></button>
+    </section>
+    <section data-pane="memory" hidden>
+      <p class="hint">What the model saved about you. It reads these facts in every chat while Memory is on in the + menu.</p>
+      <div id="memList" class="list"></div>
+      <form id="memForm" class="add"><input id="memInput" maxlength="300" placeholder="Add something to remember" aria-label="Add something to remember"><button class="btn tonal">Add</button></form>
+      <button type="button" class="menu-item" id="memClear"><span class="ms">delete_sweep</span><span>Forget everything</span></button>
+    </section>
+    <section data-pane="connectors" hidden>
+      <p class="hint">Connectors are MCP servers: programs that give the model new tools, such as your files, GitHub or a database. Themis starts them on this computer and asks you before each tool call.</p>
+      <div id="conList" class="list"></div>
+      <form id="conForm" class="add col">
+        <input id="conName" maxlength="40" required placeholder="Name, e.g. Files" aria-label="Name, e.g. Files">
+        <input id="conCmd" maxlength="1000" required class="mono" placeholder="Command, e.g. npx -y @modelcontextprotocol/server-filesystem C:\Users\me\Documents" aria-label="Command">
+        <button class="btn tonal">Add connector</button>
+      </form>
+    </section>
+    <section data-pane="tasks" hidden>
+      <p class="hint">Themis sends these prompts by itself at the chosen time, each in a new chat, and notifies you. Tasks run while Themis is open; one missed today runs when you open it.</p>
+      <div id="taskList" class="list"></div>
+      <form id="taskForm" class="add col">
+        <textarea id="taskPrompt" rows="2" maxlength="2000" required placeholder="E.g.: Search the latest news about AI and sum them up in 5 points" aria-label="Prompt"></textarea>
+        <div class="row">
+          <input id="taskTime" type="time" value="08:00" required aria-label="Time">
+          <select id="taskRepeat" aria-label="Repeat"><option value="daily">Every day</option><option value="weekdays">Monday to Friday</option><option value="once">Once</option></select>
+          <span class="grow"></span>
+          <button class="btn tonal">Add task</button>
+        </div>
+      </form>
+    </section>
+    <div class="row set-foot"><span class="grow"></span><button type="button" id="settingsClose" class="btn filled">Done</button></div>
+  </dialog>
+
+  <dialog id="ask">
+    <form method="dialog">
+      <h2><span class="ms">extension</span> Allow this tool?</h2>
+      <p id="askText"></p>
+      <pre id="askArgs"></pre>
+      <div class="row">
+        <button value="deny" class="btn text">Deny</button>
+        <span class="grow"></span>
+        <button value="always" class="btn tonal">Always allow this connector</button>
+        <button value="once" class="btn filled" autofocus>Allow once</button>
+      </div>
+    </form>
   </dialog>
 
   <div id="toast" role="status"></div>

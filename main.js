@@ -1,11 +1,12 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, screen, session, shell } from 'electron';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getHardware } from './hardware.js';
-import { runTool, toolDefs } from './tools.js';
+import { applyConnectors, callConnectorTool, connectorStatus, connectorTools, isConnectorTool, stopConnectors } from './mcp.js';
+import { fn, runTool, toolDefs } from './tools.js';
 
 const here = import.meta.dirname;
 const chatsDir = () => path.join(app.getPath('userData'), 'chats');
@@ -151,6 +152,74 @@ async function transcribe(wav) {
 
 const overlay = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#e4e1ec' : '#1b1b23', height: 44 });
 
+// ---------- memory: facts the model saved about the user ----------
+
+const dataFile = (name) => path.join(app.getPath('userData'), name);
+
+async function readJson(name, fallback) {
+  try {
+    return JSON.parse(await fs.readFile(dataFile(name), 'utf8'));
+  } catch {
+    return fallback; // first use, or a file broken by hand: start empty rather than fail
+  }
+}
+
+async function writeJson(name, value) {
+  await fs.writeFile(`${dataFile(name)}.tmp`, JSON.stringify(value, null, 1));
+  await fs.rename(`${dataFile(name)}.tmp`, dataFile(name));
+}
+
+const REMEMBER = fn('remember', 'Save one lasting fact about the user (name, preferences, job, projects, people they mention) so you know it in future chats. Use it when the user tells you something worth keeping or asks you to remember. Do not save passwords, card numbers or anything secret.', { fact: { type: 'string', description: 'The fact, as a short sentence, e.g. "The user is called Ana and studies law."' } }, ['fact']);
+
+async function remember(fact) {
+  const text = String(fact ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!text) return { error: 'empty fact' };
+  const list = await readJson('memory.json', []);
+  if (!list.some((m) => m.text.toLowerCase() === text.toLowerCase())) list.push({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, text, at: Date.now() });
+  await writeJson('memory.json', list.slice(-200)); // shortcut: keeps the newest 200, ask the model to merge facts if people hit it
+  return { saved: text };
+}
+
+// ---------- connectors (MCP servers the user added) ----------
+
+const cleanConnectors = (list) =>
+  (Array.isArray(list) ? list : []).slice(0, 20).map((c) => ({ name: String(c?.name ?? '').trim().slice(0, 40) || 'connector', command: String(c?.command ?? '').trim().slice(0, 1000), enabled: c?.enabled !== false }));
+
+async function saveConnectors(list) {
+  const clean = cleanConnectors(list);
+  await writeJson('connectors.json', clean);
+  await applyConnectors(clean);
+  return connectorStatus(clean);
+}
+
+// ---------- artifacts: pages, slides and drawings from answers, shown in a sandboxed frame ----------
+
+const artifacts = new Map();
+// What a page from a model may do: run its own scripts and load libraries, fonts and pictures over https, but not call out with fetch.
+const ARTIFACT_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; media-src data: blob: https:";
+
+function putArtifact(html) {
+  const id = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  artifacts.set(id, String(html));
+  if (artifacts.size > 30) artifacts.delete(artifacts.keys().next().value); // only the recent ones can still be on screen
+  return `artifact://${id}/`;
+}
+
+async function saveArtifact(html, name) {
+  const { canceled, filePath } = await dialog.showSaveDialog({ defaultPath: `${String(name || 'themis').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) || 'themis'}.html`, filters: [{ name: 'Web page', extensions: ['html'] }] });
+  if (canceled || !filePath) return false;
+  await fs.writeFile(filePath, String(html));
+  return true;
+}
+
+async function openArtifactInBrowser(html) {
+  const file = path.join(os.tmpdir(), `themis-${Date.now().toString(36)}.html`);
+  await fs.writeFile(file, String(html));
+  return shell.openPath(file);
+}
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'artifact', privileges: { standard: true, secure: true } }]);
+
 const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
 
 /** Where the window was last time, if that spot is still on a connected screen. */
@@ -210,8 +279,35 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     ipcMain.handle('hw:get', () => getHardware());
     ipcMain.handle('ollama:ensure', (_e, opts) => ensureOllama({ accelerate: opts?.accelerate, restart: opts?.restart === true }));
-    ipcMain.handle('tools:defs', (_e, groups) => toolDefs(Array.isArray(groups) ? groups : []));
-    ipcMain.handle('tools:run', (_e, name, args, opts) => runTool(String(name), args, { effort: opts?.effort }));
+    ipcMain.handle('tools:defs', (_e, groups) => {
+      const g = Array.isArray(groups) ? groups : [];
+      return [...toolDefs(g), ...(g.includes('memory') ? [REMEMBER] : []), ...(g.includes('connectors') ? connectorTools() : [])];
+    });
+    ipcMain.handle('tools:run', (_e, name, args, opts) => {
+      const n = String(name);
+      if (n === 'remember') return remember(args?.fact);
+      if (isConnectorTool(n)) return callConnectorTool(n, args);
+      return runTool(n, args, { effort: opts?.effort });
+    });
+    ipcMain.handle('win:focus', (e) => {
+      const w = BrowserWindow.fromWebContents(e.sender);
+      if (w?.isMinimized()) w.restore();
+      w?.focus();
+    });
+    ipcMain.handle('memory:list', () => readJson('memory.json', []));
+    ipcMain.handle('memory:add', (_e, text) => remember(text));
+    ipcMain.handle('memory:delete', async (_e, id) => writeJson('memory.json', (await readJson('memory.json', [])).filter((m) => m.id !== id)));
+    ipcMain.handle('memory:clear', () => writeJson('memory.json', []));
+    ipcMain.handle('connectors:list', async () => connectorStatus(cleanConnectors(await readJson('connectors.json', []))));
+    ipcMain.handle('connectors:save', (_e, list) => saveConnectors(list));
+    ipcMain.handle('artifact:put', (_e, html) => putArtifact(html));
+    ipcMain.handle('artifact:save', (_e, html, name) => saveArtifact(html, name));
+    ipcMain.handle('artifact:browser', (_e, html) => openArtifactInBrowser(html));
+    protocol.handle('artifact', (req) => {
+      const html = artifacts.get(new URL(req.url).hostname);
+      return new Response(html ?? '', { status: html == null ? 404 : 200, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': ARTIFACT_CSP } });
+    });
+    readJson('connectors.json', []).then((list) => applyConnectors(cleanConnectors(list))); // in the background: a slow npx must not hold up the window
     ipcMain.handle('chats:list', (_e, query) => listChats(query));
     ipcMain.handle('chats:export', (_e, id) => exportChat(id));
     ipcMain.handle('chats:folder', () => shell.openPath(chatsDir()));
@@ -231,5 +327,5 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('window-all-closed', () => app.quit());
   // Always: after a crash or forced update the server may be one we no longer hold a handle to.
-  app.on('will-quit', () => stopOwnServer());
+  app.on('will-quit', () => (stopOwnServer(), stopConnectors()));
 }

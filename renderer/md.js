@@ -42,7 +42,8 @@ export function renderMarkdown(src) {
       const language = /```\s*([\w+-]*)/.exec(l)?.[1] ?? '';
       for (i++; i < lines.length && !FENCE.test(lines[i]); i++) buf.push(lines[i]);
       i++;
-      out.push(`<pre>${language ? `<span class="lang">${language}</span>` : ''}<button class="copy ms" type="button" title="${t('Copy code')}">content_copy</button><code>${highlight(buf.join('\n'), language)}</code></pre>`);
+      const live = /^(html|svg)$/i.test(language); // a page or drawing the app can show next to the chat
+      out.push(`<pre${live ? ` data-lang="${language.toLowerCase()}"` : ''}>${language ? `<span class="lang">${language}</span>` : ''}<button class="copy ms" type="button" title="${t('Copy code')}">content_copy</button><code>${highlight(buf.join('\n'), language)}</code>${live ? `<button class="preview" type="button"><span class="ms">play_circle</span>${t('Open preview')}</button>` : ''}</pre>`);
     } else if ((m = /^(#{1,6})\s+(.*)/.exec(l))) {
       out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
       i++;
@@ -80,6 +81,9 @@ export function renderMarkdown(src) {
   }
   return out.join('');
 }
+
+/** The ```html and ```svg blocks of an answer, as written (not escaped). @param {string} md */
+export const liveBlocks = (md) => [...md.matchAll(/```(html|svg)[^\n]*\n([\s\S]*?)```/gi)].map((m) => ({ lang: m[1].toLowerCase(), code: m[2] }));
 
 /** Plain text for speech: no code blocks, markup or links. */
 export const toSpeech = (md) =>

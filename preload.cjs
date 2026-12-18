@@ -17,4 +17,8 @@ contextBridge.exposeInMainWorld('themis', {
   appInfo: call('app:info'),
   setTheme: call('theme:set'),
   setZoom: call('zoom:set'),
+  focus: call('win:focus'),
+  memory: { list: call('memory:list'), add: call('memory:add'), remove: call('memory:delete'), clear: call('memory:clear') },
+  connectors: { list: call('connectors:list'), save: call('connectors:save') },
+  artifact: { put: call('artifact:put'), save: call('artifact:save'), browser: call('artifact:browser') },
 });
