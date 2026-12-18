@@ -570,7 +570,7 @@ async function respond() {
   let context = ''; // result of the tool the app chose for a model that cannot call tools itself
   let answered = false;
   try {
-    const hit = isOurs(model) && route(chat.messages[turnStart].content, settings.tools);
+    const hit = isOurs(model) && route(chat.messages[turnStart].content, settings.tools, chat.messages.slice(0, turnStart).findLast((m) => m.role === 'user')?.content);
     if (hit) {
       const t = { role: 'tool', tool_name: hit.tool, args: hit.args, content: '' };
       chat.messages.push(t);

@@ -196,8 +196,9 @@ function step(m, token, pos, wantLogits) {
   m.matvec(m.emb, h, m.logits, m.vocab, dim);
 }
 
-function sample(logits, recent, o) {
+function sample(logits, recent, o, banned = []) {
   const l = Float32Array.from(logits);
+  for (const id of banned) l[id] = -Infinity;
   if (o.repPenalty !== 1) for (const id of new Set(recent)) if (id !== EOT && id !== USER && id !== END) l[id] = l[id] > 0 ? l[id] / o.repPenalty : l[id] * o.repPenalty;
   if (o.temperature <= 0) return l.reduce((best, v, i) => (v > l[best] ? i : best), 0);
   // the topK best ids, best first, in one pass (sorting all 16k logits cost more than the model's own math)
@@ -218,12 +219,21 @@ function sample(logits, recent, o) {
   return top[0];
 }
 
+/** Ids that would repeat an n-gram already in `said` (the small model loops on lists: "activist civic, activist civic, ..."). */
+export function repeats(said, n) {
+  if (!n || said.length < n) return [];
+  const tail = said.slice(-(n - 1)).join();
+  const out = [];
+  for (let i = 0; i + n <= said.length; i++) if (said.slice(i, i + n - 1).join() === tail) out.push(said[i + n - 1]);
+  return out;
+}
+
 /**
  * Yields the new token ids one by one. Reuses the cached prefix of the previous call, so a growing
  * conversation only pays for its new part.
  */
 export function* generate(m, ids, opts = {}) {
-  const o = { maxNew: 300, temperature: 0.4, topK: 40, topP: 0.9, repPenalty: 1.1, ...opts };
+  const o = { maxNew: 300, temperature: 0.4, topK: 40, topP: 0.9, repPenalty: 1.1, noRepeat: 3, ...opts };
   o.maxNew = Math.min(opts.maxNew ?? 300, MAX_CTX / 2); // an explicit undefined must not erase the default
   ids = ids.slice(-(MAX_CTX - o.maxNew));
   let pos = 0;
@@ -235,11 +245,13 @@ export function* generate(m, ids, opts = {}) {
     if (pos % 8 === 7) yield -1; // lets the caller breathe (and stop) while a long prompt is read
   }
   const seen = [...ids];
+  const said = []; // this answer only: the prompt may quote the same words many times
   for (let n = 0; n < o.maxNew; n++) {
-    const next = sample(m.logits, seen.slice(-64), o);
+    const next = sample(m.logits, seen.slice(-64), o, repeats(said, o.noRepeat));
     if (next === EOT || next === USER || next === END) return;
     yield next;
     seen.push(next);
+    said.push(next);
     step(m, next, pos++, true);
     m.cached.push(next);
   }

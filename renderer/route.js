@@ -8,6 +8,8 @@ const SEARCH = /^\s*(te rog,?\s+)?(cauta|gaseste)(-mi)?(\s+pe\s+(net|internet|we
 const NEWS = /\b(stiri|stirile|ultimele|recent|recente|pretul|cine a castigat)\b|\bpe (net|internet|google)\b/;
 const TIME = /\b(cat e ceasul|cat este ceasul|ce ora|cat e ora|ce zi|ce data|in ce (an|luna|zi)|ce an e)\b/;
 const WEATHER = /\b(vremea|cate grade|ploua|ninge|meteo|temperatura)\b/;
+// who/what/where questions: a 47M model makes the answer up, so it answers from search results instead
+const FACT = /^\s*(cine (e|este|sunt|a fost|era)|ce (e|este|inseamna|a fost) |unde (e|este|se afla)|cand (a|s-a|e|este))\b/;
 const REMEMBER = /^\s*(?:te rog,?\s+)?(?:tine minte|retine|memoreaza|remember)(?:\s+(?:ca|that))?\s+(.{3,})/;
 const NOT_A_PLACE = new Set(['azi', 'astazi', 'maine', 'acum', 'weekend', 'seara', 'dimineata', 'noapte', 'saptamana', 'momentul', 'moment', 'zilele', 'urmatoarele', 'afara']);
 
@@ -29,14 +31,15 @@ function arithmetic(t) {
 /**
  * @param {string} text the user's message
  * @param {Record<string, boolean>} on tool groups switched on in the menu (web, calculator, time, weather)
+ * @param {string} [previous] the user's message before this one: a bare "caută pe net" searches for it
  * @returns {{ tool: string, args: Record<string, string> } | null}
  */
-export function route(text, on) {
+export function route(text, on, previous = '') {
   const t = plain(text);
   const keep = on.memory && t.match(REMEMBER);
   if (keep) return { tool: 'remember', args: { fact: text.trim().slice(keep[0].length - keep[1].length).trim() } };
   const asked = t.match(SEARCH); // an explicit "caută ..." wins over every other rule
-  if (on.web && asked) return { tool: 'web_search', args: { query: text.slice(asked[0].length).trim() || text.trim() } };
+  if (on.web && asked) return { tool: 'web_search', args: { query: text.slice(asked[0].length).replace(/^[\s.!?]+/, '').trim() || previous.trim() || text.trim() } };
   const expression = on.calculator ? arithmetic(t) : '';
   if (expression) return { tool: 'calculator', args: { expression } };
   if (on.time && TIME.test(t)) return { tool: 'current_time', args: {} };
@@ -45,7 +48,7 @@ export function route(text, on) {
     const place = words.slice(0, words.findIndex((w) => NOT_A_PLACE.has(w)) >>> 0).join(' ');
     return { tool: 'weather', args: { place: place || 'București' } }; // shortcut: fixed default city, make it a setting if asked
   }
-  if (on.web && NEWS.test(t)) return { tool: 'web_search', args: { query: text.trim() } };
+  if (on.web && (NEWS.test(t) || FACT.test(t))) return { tool: 'web_search', args: { query: text.trim() } };
   return null;
 }
 

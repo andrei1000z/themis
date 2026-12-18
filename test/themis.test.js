@@ -81,6 +81,13 @@ test('markdown: renders the basics and never lets HTML through', () => {
   assert.equal(toSpeech('## Titlu\n**Salut** [aici](https://a.ro) `x`\n```\ncod\n```'), 'Titlu Salut aici x');
 });
 
+test('Atlas never repeats a 3-token sequence', async () => {
+  const { repeats } = await import('../atlas.js');
+  assert.deepEqual(repeats([5, 6, 7, 9, 5, 6], 3), [7]);
+  assert.deepEqual(repeats([5, 6, 7], 3), []);
+  assert.deepEqual(repeats([5, 6, 7, 5, 6], 0), []);
+});
+
 test('Atlas 1 engine matches PyTorch', { skip: !existsSync('vendor/atlas/atlas1.bin') && 'weights not exported' }, async () => {
   const { chatIds, generate, loadModel, makeTokenizer, normalize } = await import('../atlas.js');
   const ref = JSON.parse(readFileSync('test/atlas-ref.json', 'utf8'));
@@ -88,10 +95,10 @@ test('Atlas 1 engine matches PyTorch', { skip: !existsSync('vendor/atlas/atlas1.
   ref.texts.forEach((t, i) => assert.deepEqual(tok.encode(normalize(t)), ref.ids[i], t));
   assert.deepEqual(chatIds(tok, [{ role: 'system', content: 'ignored' }, { role: 'user', content: 'Care este capitala României?' }]), ref.prompt_ids);
   const model = loadModel('vendor/atlas');
-  const out = [...generate(model, ref.prompt_ids, { maxNew: 16, temperature: 0, repPenalty: 1 })].filter((id) => id >= 0);
+  const out = [...generate(model, ref.prompt_ids, { maxNew: 16, temperature: 0, repPenalty: 1, noRepeat: 0 })].filter((id) => id >= 0);
   assert.deepEqual(out, ref.greedy);
   // same prompt again: everything comes from the key/value cache and must give the same answer
-  assert.deepEqual([...generate(model, ref.prompt_ids, { maxNew: 16, temperature: 0, repPenalty: 1 })].filter((id) => id >= 0), ref.greedy);
+  assert.deepEqual([...generate(model, ref.prompt_ids, { maxNew: 16, temperature: 0, repPenalty: 1, noRepeat: 0 })].filter((id) => id >= 0), ref.greedy);
   assert.equal(new TextDecoder().decode(Buffer.concat(out.map((id) => tok.bytes(id)))).trim(), ref.greedy_text.trim());
 });
 
@@ -106,6 +113,12 @@ test('route: which message goes to which tool', async () => {
   assert.equal(tool('În ce an suntem?'), 'current_time');
   assert.deepEqual(route('cum e vremea in cluj azi', on).args, { place: 'cluj' });
   assert.deepEqual(route('ploua maine?', on), { tool: 'weather', args: { place: 'București' } });
+  assert.deepEqual(route('cauta pe net', on, 'cine e Nicușor Dan?').args, { query: 'cine e Nicușor Dan?' });
+  assert.deepEqual(route('cine e Nicușor Dan?', on).args, { query: 'cine e Nicușor Dan?' });
+  assert.equal(tool('ce e un vulcan?'), 'web_search');
+  assert.equal(tool('de ce e cerul albastru?'), null);
+  assert.equal(tool('ce mai faci?'), null);
+  assert.equal(tool('cine esti?'), null);
   assert.deepEqual(route('cauta pe net ultimele stiri despre Simona Halep', on), { tool: 'web_search', args: { query: 'ultimele stiri despre Simona Halep' } });
   assert.equal(tool('cine a câștigat meciul de aseară'), 'web_search');
   for (const chat of ['salut', 'Salut, ce faci?', 'spune-mi o poveste', 'sunt disponibil 24/7 pentru tine', 'am fost la mare in 2024-2025', 'de doua ori pe zi']) assert.equal(tool(chat), null, chat);
