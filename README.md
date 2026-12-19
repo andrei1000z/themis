@@ -8,7 +8,7 @@ The interface is in English, with Romanian available in Settings.
 
 ## Install
 
-1. Download `Themis-Setup-1.5.4.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
+1. Download `Themis-Setup-1.5.5.exe` from the [latest release](https://github.com/andrei1000z/themis/releases/latest) and run it.
 2. The installer is not code-signed, so Windows SmartScreen may show a warning. Click "More info", then "Run anyway".
 3. For the larger models, also install [Ollama](https://ollama.com/download). Atlas 3 works without it.
 
@@ -54,7 +54,7 @@ Settings > Tasks sends a prompt by itself at a set time (every day, Monday to Fr
 
 Atlas 3 is the third training round of our own model (the app called earlier rounds Atlas 1). It is a 47-million-parameter model trained from scratch on Romanian text. It ships in the installer and runs on an engine written for it in JavaScript, with the matrix-vector product in WebAssembly SIMD (`atlas.js`). The tests compare the engine with the PyTorch implementation, token by token. On an i7-1255U it writes about 60 tokens per second.
 
-It is a very small model. It holds a short conversation in Romanian and often gets facts wrong. It cannot ask for a tool on its own, so the app picks one from the words in your message: a sum goes to the calculator, "cât e ceasul" to the clock, "vremea în Cluj" to the forecast, and "caută…" and questions such as "cine e…" or "ce este…" to web search (a bare "caută pe net" searches the previous question). Sums, the time and the weather are shown directly. Search results are given to the model so it can answer from them.
+It is a very small model. It holds a short conversation in Romanian and often gets facts wrong. It cannot ask for a tool on its own, so the app picks one from the words in your message: a sum goes to the calculator (also a money problem such as "am 300 de lei și primesc 450"), "cât e ceasul" to the clock, "vremea în Cluj" to the forecast, and "caută…" and questions such as "cine e…" or "ce este…" to web search (a bare "caută pe net" searches the previous question). Sums, the time and the weather are shown directly. Search results are given to the model so it can answer from them.
 
 The Atlas 3 weights are for non-commercial use only (CC BY-NC 4.0), because part of the training text carries that license.
 

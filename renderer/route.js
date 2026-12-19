@@ -13,6 +13,17 @@ const FACT = /^\s*(cine (e|este|sunt|a fost|era)|ce (e|este|inseamna|a fost) |un
 const REMEMBER = /^\s*(?:te rog,?\s+)?(?:tine minte|retine|memoreaza|remember)(?:\s+(?:ca|that))?\s+(.{3,})/;
 const NOT_A_PLACE = new Set(['azi', 'astazi', 'maine', 'acum', 'weekend', 'seara', 'dimineata', 'noapte', 'saptamana', 'momentul', 'moment', 'zilele', 'urmatoarele', 'afara']);
 
+// "am 300 de lei și primesc 450": the verb gives the operation; a 47M model adds unreliably, the calculator never
+const MORE = /^(primesc|primit|primeste|castig|castigat|gasesc|gasit|incasez|incasat|adun|adaug|mai primesc|vin|cumpar inca)/;
+const LESS = /^(cheltui|cheltuiesc|cheltuit|dau|dat|pierd|pierdut|platesc|platit|imprumut|scad|consum|mananc|mancat|vand|vandut|raman fara)/;
+function wordProblem(t) {
+  const m = t.match(/\b(\d+(?:\.\d+)?)\b[^\d?]*?\b((?:mai )?[a-z]+(?: inca)?)\s+(?:(?:inca|alti|alte|inapoi)\s+)?(\d+(?:\.\d+)?)\b/);
+  if (!m || !/\b(am|are|aveam|avea|ai|avem|au)\b/.test(t.slice(0, m.index + m[1].length + 12))) return '';
+  if (MORE.test(m[2])) return `${m[1]} + ${m[3]}`;
+  if (LESS.test(m[2])) return `${m[1]} - ${m[3]}`;
+  return '';
+}
+
 /** The arithmetic expression inside a message, in the calculator's syntax, or '' when there is none. */
 function arithmetic(t) {
   const s = t
@@ -40,7 +51,7 @@ export function route(text, on, previous = '') {
   if (keep) return { tool: 'remember', args: { fact: text.trim().slice(keep[0].length - keep[1].length).trim() } };
   const asked = t.match(SEARCH); // an explicit "caută ..." wins over every other rule
   if (on.web && asked) return { tool: 'web_search', args: { query: text.slice(asked[0].length).replace(/^[\s.!?]+/, '').trim() || previous.trim() || text.trim() } };
-  const expression = on.calculator ? arithmetic(t) : '';
+  const expression = on.calculator ? arithmetic(t) || wordProblem(t) : '';
   if (expression) return { tool: 'calculator', args: { expression } };
   if (on.time && TIME.test(t)) return { tool: 'current_time', args: {} };
   if (on.weather && WEATHER.test(t)) {

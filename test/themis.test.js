@@ -113,6 +113,10 @@ test('route: which message goes to which tool', async () => {
   assert.equal(tool('În ce an suntem?'), 'current_time');
   assert.deepEqual(route('cum e vremea in cluj azi', on).args, { place: 'cluj' });
   assert.deepEqual(route('ploua maine?', on), { tool: 'weather', args: { place: 'București' } });
+  assert.deepEqual(route('Am 300 de lei si primesc 450. Cati lei am?', on).args, { expression: '300 + 450' });
+  assert.deepEqual(route('Ana are 200 de lei și cheltuie 75 pe o carte. Câți lei îi rămân?', on).args, { expression: '200 - 75' });
+  assert.deepEqual(route('Am 50 de lei, mai primesc 30 de la bunica. Câți am acum?', on).args, { expression: '50 + 30' });
+  assert.equal(tool('Am 2 frați și 3 surori'), null);
   assert.deepEqual(route('cauta pe net', on, 'cine e Nicușor Dan?').args, { query: 'cine e Nicușor Dan?' });
   assert.deepEqual(route('cine e Nicușor Dan?', on).args, { query: 'cine e Nicușor Dan?' });
   assert.equal(tool('ce e un vulcan?'), 'web_search');
